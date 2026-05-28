@@ -1,6 +1,4 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
+<html lang="ja"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>案件コスト管理</title>
@@ -39,10 +37,13 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--tx);
 .mi-cat{font-size:10px;color:var(--ht);margin-top:1px}
 .mi-price{font-size:12px;font-weight:700;font-family:'DM Mono',monospace;color:var(--ac);white-space:nowrap}
 .mi-add{width:24px;height:24px;border-radius:6px;border:none;background:var(--ac);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.6);transition:all .12s;flex-shrink:0;line-height:1}
+.shop-tab{height:26px;padding:0 10px;border-radius:20px;border:2px solid var(--bdr);background:var(--card);color:var(--mt);font-size:11px;font-family:inherit;cursor:pointer;font-weight:700;transition:all .12s}
+.shop-tab.active{background:var(--ac);color:#fff;border-color:var(--ac)}
+.shop-tab:hover:not(.active){background:var(--acl);border-color:var(--ac);color:var(--ac)}
 .hl{background:#FFD60A;border-radius:2px}
 .main{padding:18px;overflow-y:auto}
 /* HEADER */
-.hcard{background:linear-gradient(135deg,#5B4FE8,#7B6FF8 60%,#4361EE);border-radius:var(--rl);padding:12px 14px;margin-bottom:12px;box-shadow:0 4px 20px rgba(91,79,232,.22)}
+.hcard{background:linear-gradient(135deg,#5B4FE8,#7B6FF8 60%,#4361EE);border-radius:var(--rl);padding:12px 14px;margin-bottom:0;box-shadow:0 4px 20px rgba(91,79,232,.22);flex:1;min-width:0}
 .hcard label{display:block;font-size:11px;color:rgba(255,255,255,.75);margin-bottom:3px;font-weight:600}
 .hcard input,.hcard select{width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 8px;font-size:12px;font-family:inherit}
 .hcard input::placeholder{color:rgba(255,255,255,.45)}
@@ -134,6 +135,8 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
 ::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:99px}
 ::-webkit-scrollbar-thumb:hover{background:var(--ac)}
 @media(max-width:680px){.wrap{grid-template-columns:1fr}.sb{position:static;height:auto}.sum{grid-template-columns:1fr 1fr}.hg{grid-template-columns:1fr 1fr}}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:linear-gradient(135deg,var(--ac),#7B6FF8);color:#fff;padding:10px 20px;border-radius:30px;font-size:13px;font-weight:600;pointer-events:none;opacity:0;transition:all .3s;z-index:999;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
@@ -206,7 +209,10 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
 <div class="sb">
   <div class="resize-handle" id="resizeHandle"></div>
   <div class="sb-top">
-    <div class="sb-ttl">🏪 BASE 機材マスター</div>
+    <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">
+    <button onclick="switchShop('base')" id="tab-base" class="shop-tab active">🏪 base</button>
+    <button onclick="switchShop('小輝日文')" id="tab-koki" class="shop-tab">🎬 小輝日文</button>
+  </div>
     <input class="sb-inp" id="sq" placeholder="機材名で検索... 例: FX6, レンズ" oninput="doSearch()">
     <select class="sb-sel" id="sc" onchange="doSearch()">
       <option value="">すべてのカテゴリ</option>
@@ -228,33 +234,35 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
     </select>
   </div>
   <div class="sb-cnt" id="sbCnt"></div>
-  <div class="sb-list" id="sbList"></div>
+  <div class="sb-list" id="sbList"><div style="text-align:center;padding:2rem;color:var(--ht);font-size:12px;line-height:1.8">🔍 カテゴリを選択するか<br>機材名で検索してください</div></div>
 </div>
 
 <!-- MAIN -->
 <div class="main">
 
-<div class="hcard">
+<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px">
+<div class="hcard" style="flex:1;min-width:0;margin-bottom:0">
+  <div>
   <!-- 1行目 -->
-  <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+  <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
     <div style="flex:0 0 320px"><label>案件名</label><input id="hProj" placeholder="例：〇〇社 商品撮影" oninput="refresh()"></div>
     <div style="flex:0 0 130px"><label>カメラマン</label><input id="hCm" placeholder="氏名" oninput="refresh()"></div>
     <div style="flex:0 0 150px"><label>全体予算（税別）</label><input id="hBudget" type="number" placeholder="0" step="10000" oninput="refresh()"></div>
   </div>
   <!-- 2行目 -->
-  <div style="display:flex;gap:4px;align-items:end;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px">
+  <!-- 2行目: 機材チェック〜移動日 -->
+  <div style="display:flex;gap:3px;align-items:flex-end;flex-wrap:nowrap;margin-bottom:5px">
 
     <!-- 機材チェック -->
     <div style="flex:0 0 70px">
       <label>機材チェック</label>
-      <select id="hCheck" onchange="toggleCheckDate()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="0">なし</option><option value="1">あり</option></select>
+      <select id="hCheck" onchange="toggleCheckDate()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:11px;font-family:inherit"><option value="0">なし</option><option value="1">あり</option></select>
     </div>
     <div id="checkDateWrap" style="flex:0 0 115px;opacity:.4;pointer-events:none;position:relative">
       <label>機材チェック日</label>
       <input id="hCheckDate" type="hidden">
       <button id="checkDateBtn" onclick="toggleCheckCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
-      <div id="checkCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();checkCalPrev()">&#8249;</button><span id="checkCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();checkCalNext()">&#8250;</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="checkCalGrid"></div><div class="cal-ft"><span id="checkCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_checkCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="checkCalPop_legend"></div></div>
-      
+      <div id="checkCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();checkCalPrev()">‹</button><span id="checkCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();checkCalNext()">›</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="checkCalGrid"></div><div class="cal-ft"><span id="checkCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();$id('hCheckDate').value='';$id('checkDateBtn').textContent='日付を選択';renderCheckCal();refresh();" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="checkCalPop_legend"></div></div>
     </div>
 
     <div style="width:1px;height:28px;background:rgba(255,255,255,.2);align-self:flex-end;flex-shrink:0"></div>
@@ -264,13 +272,13 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
       <label>ピックアップ日</label>
       <input id="hPickup" type="hidden">
       <button id="puBtn" onclick="togglePUCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
-      <div id="puCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();puCalPrev()">&#8249;</button><span id="puCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();puCalNext()">&#8250;</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="puCalGrid"></div><div class="cal-ft"><span id="puCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_puCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="puCalPop_legend"></div></div>
+      <div id="puCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();puCalPrev()">‹</button><span id="puCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();puCalNext()">›</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="puCalGrid"></div><div class="cal-ft"><span id="puCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();$id('hPickup').value='';$id('puBtn').textContent='日付を選択';renderPUCal();refresh();" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="puCalPop_legend"></div></div>
     </div>
-    <div style="flex:0 0 138px">
+    <div style="flex:0 0 80px">
       <label>時間外</label>
       <div style="display:flex;gap:3px">
-        <select id="hPickupOt" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="">なし</option><option value="あり">あり</option></select>
-        <select id="hPickupTime" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="">—</option><option value="早朝">早朝</option><option value="深夜">深夜</option></select>
+        <select id="hPickupOt" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:11px;font-family:inherit"><option value="">なし</option><option value="早朝">早朝</option><option value="深夜">深夜</option></select>
+        <input type="hidden" id="hPickupTime" value="">
       </div>
     </div>
 
@@ -279,26 +287,43 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
     <!-- 移動日 -->
     <div style="flex:0 0 70px">
       <label>移動日</label>
-      <select id="hMoveYn" onchange="toggleMoveDate()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="0">なし</option><option value="1">あり</option></select>
+      <select id="hMoveYn" onchange="toggleMoveDate()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:11px;font-family:inherit"><option value="0">なし</option><option value="1">あり</option></select>
     </div>
     <div id="moveDateWrap" style="flex:0 0 115px;opacity:.4;pointer-events:none;position:relative">
       <label>移動日</label>
       <input id="hMove" type="hidden">
       <button id="moveBtn" onclick="toggleMoveCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
-      <div id="moveCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();moveCalPrev()">&#8249;</button><span id="moveCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();moveCalNext()">&#8250;</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="moveCalGrid"></div><div class="cal-ft"><span id="moveCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_moveCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="moveCalPop_legend"></div></div>
+      <div id="moveCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();moveCalPrev()">‹</button><span id="moveCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();moveCalNext()">›</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="moveCalGrid"></div><div class="cal-ft"><span id="moveCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_moveCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="moveCalPop_legend"></div></div>
+    </div>
+
+  </div>
+
+  <!-- 3行目: アングルチェック〜返却日 -->
+  <div style="display:flex;gap:3px;align-items:flex-end;flex-wrap:nowrap;padding-top:4px">
+
+    <!-- アングルチェック -->
+    <div style="flex:0 0 88px">
+      <label style="white-space:nowrap;font-size:10px">アングルチェック</label>
+      <select id="hACYn" onchange="toggleACDate()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:11px;font-family:inherit"><option value="0">なし</option><option value="1">あり</option></select>
+    </div>
+    <div id="acDateWrap" style="flex:0 0 115px;opacity:.4;pointer-events:none;position:relative">
+      <label>AC日</label>
+      <input id="hAC" type="hidden">
+      <button id="acBtn" onclick="toggleACCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
+      <div id="acCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();acCalPrev()">‹</button><span id="acCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();acCalNext()">›</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="acCalGrid"></div><div class="cal-ft"><span id="acCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_acCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="acCalPop_legend"></div></div>
     </div>
 
     <div style="width:1px;height:28px;background:rgba(255,255,255,.2);align-self:flex-end;flex-shrink:0"></div>
 
     <!-- 使用日 -->
-    <div style="flex:0 0 150px;position:relative">
+    <div style="flex:0 0 180px;position:relative">
       <label>使用日</label>
       <button id="shootBtn" onclick="toggleCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
       <div id="calPop" class="cal-pop">
         <div class="cal-hd">
-          <button class="cal-nav" onclick="event.stopPropagation();calPrev()">&#8249;</button>
+          <button class="cal-nav" onclick="event.stopPropagation();calPrev()">‹</button>
           <span id="calTitle" style="font-size:14px;font-weight:700"></span>
-          <button class="cal-nav" onclick="event.stopPropagation();calNext()">&#8250;</button>
+          <button class="cal-nav" onclick="event.stopPropagation();calNext()">›</button>
         </div>
         <div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>
         <div class="cal-grid" id="calGrid"></div>
@@ -317,27 +342,71 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
       <label>返却日</label>
       <input id="hReturn" type="hidden">
       <button id="retBtn" onclick="toggleRetCal(event)" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;font-size:11px;font-family:inherit;cursor:pointer;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">日付を選択</button>
-      <div id="retCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();retCalPrev()">&#8249;</button><span id="retCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();retCalNext()">&#8250;</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="retCalGrid"></div><div class="cal-ft"><span id="retCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();clear_retCalPop()" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="retCalPop_legend"></div>
-      </div>
+      <div id="retCalPop" class="cal-pop"><div class="cal-hd"><button class="cal-nav" onclick="event.stopPropagation();retCalPrev()">‹</button><span id="retCalTitle" style="font-size:14px;font-weight:700"></span><button class="cal-nav" onclick="event.stopPropagation();retCalNext()">›</button></div><div class="cal-dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div><div class="cal-grid" id="retCalGrid"></div><div class="cal-ft"><span id="retCalTxt" style="font-size:11px;color:var(--mt)">未選択</span><button onclick="event.stopPropagation();$id('hReturn').value='';$id('retBtn').textContent='日付を選択';renderRetCal();refresh();" style="font-size:11px;color:var(--rd);background:none;border:none;cursor:pointer;font-family:inherit">クリア</button></div><div class="cal-legend" id="retCalPop_legend"></div></div>
     </div>
-    <div style="flex:0 0 138px">
+    <div style="flex:0 0 80px">
       <label>時間外</label>
       <div style="display:flex;gap:3px">
-        <select id="hReturnOt" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="">なし</option><option value="あり">あり</option></select>
-        <select id="hReturnTime" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:12px;font-family:inherit"><option value="">—</option><option value="早朝">早朝</option><option value="深夜">深夜</option></select>
+        <select id="hReturnOt" onchange="refresh()" style="width:100%;height:32px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.18);color:#fff;padding:0 6px;font-size:11px;font-family:inherit"><option value="">なし</option><option value="早朝">早朝</option><option value="深夜">深夜</option></select>
+        <input type="hidden" id="hReturnTime" value="">
       </div>
     </div>
 
   </div>
+  </div><!-- /left -->
 </div>
 
-<div class="sum" id="sumGrid">
-  <div class="sc"><div class="sc-lbl">機材費（税別）</div><div class="sc-num">¥0</div></div>
-  <div class="sc"><div class="sc-lbl">人件費（税別）</div><div class="sc-num">¥0</div></div>
-  <div class="sc"><div class="sc-lbl">車両・その他</div><div class="sc-num">¥0</div></div>
-  <div class="sc"><div class="sc-lbl">合計</div><div class="sc-num">¥0</div><div style="font-size:11px;color:var(--mt);margin-top:2px">税込 ¥0</div></div>
-  <div class="sc"><div class="sc-lbl">予算残り（税別）</div><div class="sc-num g">—</div></div>
+<!-- スケジュールテキスト -->
+<div class="card" style="flex:0 0 360px;padding:10px 14px;align-self:flex-start">
+  <div style="font-size:12px;font-weight:700;color:var(--ac);margin-bottom:8px">📅 スケジュール</div>
+  <div id="scheduleText" style="font-size:12px;line-height:1.9;color:var(--tx)"><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#FF9500;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">チェック</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#FFD60A;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">ピックアップ</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#00C896;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">移動</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#AF52DE;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">アングルチェック</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#5B4FE8;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">使用日</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div><div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#FF6B6B;flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">返却</span>
+      <span style="flex:1;font-size:11px"><span style="color:var(--ht)">—</span></span>
+    </div></div>
 </div>
+</div><!-- /wrapper -->
+
+<div class="sum" id="sumGrid">
+    <div class="sc"><div class="sc-lbl">機材費（税別）</div><div class="sc-num">¥0</div></div>
+    <div class="sc"><div class="sc-lbl">人件費（税別）</div><div class="sc-num">¥0</div></div>
+    <div class="sc"><div class="sc-lbl">車両・その他</div><div class="sc-num">¥0</div></div>
+    <div class="sc">
+      <div class="sc-lbl">合計</div>
+      <div style="display:flex;align-items:baseline;gap:6px">
+        <div style="font-size:11px;color:var(--mt);white-space:nowrap">税別</div>
+        <div class="sc-num">¥0</div>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin-top:3px">
+        <div style="font-size:11px;color:var(--mt);white-space:nowrap">税込</div>
+        <div style="font-size:14px;font-weight:700;font-family:'DM Mono',monospace;color:var(--mt)">¥0</div>
+      </div>
+    </div>
+    <div class="sc" style="border-top:3px solid var(--bds)">
+      <div class="sc-lbl">予算残り（税別）</div>
+      <div class="sc-num ">—</div>
+    </div>
+  </div>
 
 <div class="sdiv">📦 機材費</div>
 <div class="tb">
@@ -361,7 +430,7 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
   <button class="btn p" onclick="addCat()">＋ カテゴリ追加</button>
   <span style="font-size:11px;color:var(--ht)">← 左の機材名クリックで追加</span>
 </div>
-<div id="gearBlocks"></div>
+<div id="gearBlocks"><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">カメラ</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('カメラ')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-カメラ" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('カメラ')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-カメラ" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-カメラ" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-カメラ" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-カメラ" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('カメラ')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">収録メディア</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('収録メディア')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-収録メディア" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('収録メディア')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-収録メディア" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-収録メディア" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-収録メディア" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-収録メディア" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('収録メディア')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">レンズ</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('レンズ')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-レンズ" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('レンズ')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-レンズ" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-レンズ" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-レンズ" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-レンズ" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('レンズ')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">バッテリー・電源</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('バッテリー・電源')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-バッテリー・電源" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('バッテリー・電源')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-バッテリー・電源" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-バッテリー・電源" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-バッテリー・電源" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-バッテリー・電源" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('バッテリー・電源')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">三脚・雲台</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('三脚・雲台')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-三脚・雲台" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('三脚・雲台')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-三脚・雲台" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-三脚・雲台" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-三脚・雲台" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-三脚・雲台" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('三脚・雲台')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">モニター・トランスミッター</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('モニター・トランスミッター')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-モニター・トランスミッター" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('モニター・トランスミッター')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-モニター・トランスミッター" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-モニター・トランスミッター" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-モニター・トランスミッター" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-モニター・トランスミッター" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('モニター・トランスミッター')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">マットボックス・フィルター</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('マットボックス・フィルター')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-マットボックス・フィルター" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('マットボックス・フィルター')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-マットボックス・フィルター" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-マットボックス・フィルター" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-マットボックス・フィルター" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-マットボックス・フィルター" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('マットボックス・フィルター')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">カメラアクセサリー</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('カメラアクセサリー')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-カメラアクセサリー" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('カメラアクセサリー')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-カメラアクセサリー" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-カメラアクセサリー" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-カメラアクセサリー" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-カメラアクセサリー" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('カメラアクセサリー')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">レンズアクセサリー</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('レンズアクセサリー')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-レンズアクセサリー" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('レンズアクセサリー')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-レンズアクセサリー" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-レンズアクセサリー" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-レンズアクセサリー" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-レンズアクセサリー" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('レンズアクセサリー')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">特機</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('特機')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-特機" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('特機')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-特機" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-特機" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-特機" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-特機" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('特機')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">オーディオ・コミュニケーション</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('オーディオ・コミュニケーション')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-オーディオ・コミュニケーション" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('オーディオ・コミュニケーション')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-オーディオ・コミュニケーション" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-オーディオ・コミュニケーション" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-オーディオ・コミュニケーション" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-オーディオ・コミュニケーション" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('オーディオ・コミュニケーション')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">照明</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('照明')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-照明" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('照明')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-照明" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-照明" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-照明" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-照明" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('照明')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">システム機器</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('システム機器')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-システム機器" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('システム機器')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-システム機器" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-システム機器" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-システム機器" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-システム機器" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('システム機器')">＋ 追加</button></div></div><div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">その他</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">¥0</span><button class="btn sm del" onclick="delCat('その他')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr></tbody></table><div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-その他" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('その他')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-その他" style="height:30px;font-size:11px"><option selected="">base</option><option>小輝日文</option><option>ビデオサービス</option><option>東京オフラインセンター</option><option>ライトアップ</option><option>自前</option></select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-その他" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-その他" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-その他" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('その他')">＋ 追加</button></div></div></div>
 
 <div class="sdiv">👥 人件費 / 🚗 車両 / 📝 その他</div>
 
@@ -369,7 +438,7 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
   <div class="ch"><div class="chl"><span class="clbl">人件費</span><span class="tnote">税別</span></div><span class="ctot" id="laborTot">¥0</span></div>
   <table><colgroup><col style="width:26%"><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:13%"><col style="width:6%"></colgroup>
     <thead><tr><th>項目</th><th>備考</th><th>日数</th><th>数量</th><th>単価（円）</th><th style="text-align:right">金額</th><th></th></tr></thead>
-    <tbody id="laborBody"></tbody>
+    <tbody id="laborBody"><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:10px;font-size:12px">追加してください</td></tr></tbody>
   </table>
   <div class="ar">
     <div class="fd" style="flex:2"><label>項目</label><input id="laN" placeholder=""></div>
@@ -385,7 +454,7 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
   <div class="ch"><div class="chl"><span class="clbl">車両費</span><span class="tnote">税込</span></div><span class="ctot" id="carTot">¥0</span></div>
   <table><colgroup><col style="width:26%"><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:13%"><col style="width:6%"></colgroup>
     <thead><tr><th>項目</th><th>備考</th><th>日数</th><th>数量</th><th>金額（円）</th><th style="text-align:right">合計</th><th></th></tr></thead>
-    <tbody id="carBody"></tbody>
+    <tbody id="carBody"><tr><td colspan="7" style="text-align:center;color:var(--ht);padding:10px;font-size:12px">追加してください</td></tr></tbody>
   </table>
   <div class="ar">
     <div class="fd" style="flex:2"><label>項目</label><input id="caN" placeholder=""></div>
@@ -401,7 +470,7 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
   <div class="ch"><div class="chl"><span class="clbl">その他</span><span class="tnote">税込</span></div><span class="ctot" id="otTot">¥0</span></div>
   <table><colgroup><col style="width:28%"><col style="width:24%"><col style="width:12%"><col style="width:14%"><col style="width:16%"><col style="width:6%"></colgroup>
     <thead><tr><th>項目</th><th>備考</th><th>数量</th><th>単価（円）</th><th style="text-align:right">金額</th><th></th></tr></thead>
-    <tbody id="otBody"></tbody>
+    <tbody id="otBody"><tr><td colspan="6" style="text-align:center;color:var(--ht);padding:10px;font-size:12px">追加してください</td></tr></tbody>
   </table>
   <div class="ar">
     <div class="fd" style="flex:2"><label>項目</label><input id="otN" placeholder=""></div>
@@ -415,16 +484,15 @@ td input,td select{height:26px;font-size:12px;background:#fff;border-color:var(-
 <div id="exWrap" style="display:none" class="card">
   <div class="ch" style="justify-content:space-between">
     <span class="clbl">テキスト出力</span>
-    <button class="btn sm" onclick="copyEx()">コピー</button>
+    <button class="btn sm" onclick="copyEx()"></button>
   </div>
   <div class="exbox" id="exText"></div>
 </div>
 
 </div><!-- /main -->
 </div><!-- /wrap -->
-<div class="toast" id="toast"></div>
-
 <script>
+var KM=[{c:"カメラ",n:"ARRI ALEXA Mini LF",p:100000,s:"小輝日文"},{c:"カメラ",n:"ARRI ALEXA SXT PLUS",p:120000,s:"小輝日文"},{c:"カメラ",n:"ARRI ALEXA 35",p:150000,s:"小輝日文"},{c:"カメラ",n:"ARRI ALEXA Mini",p:50000,s:"小輝日文"},{c:"カメラ",n:"ARRI ALEXA XR",p:80000,s:"小輝日文"},{c:"カメラ",n:"ARRI AMIRA",p:30000,s:"小輝日文"},{c:"カメラ",n:"RED V-RAPTOR X",p:90000,s:"小輝日文"},{c:"カメラ",n:"RED V-RAPTOR XL X",p:100000,s:"小輝日文"},{c:"カメラ",n:"RED V-RAPTOR X Zマウント",p:80000,s:"小輝日文"},{c:"カメラ",n:"RED V-RAPTOR 8K VV",p:80000,s:"小輝日文"},{c:"カメラ",n:"RED V-RAPTOR 8K S35",p:60000,s:"小輝日文"},{c:"カメラ",n:"RED RANGER GEMINI 5K",p:70000,s:"小輝日文"},{c:"カメラ",n:"RED GEMINI 5K S35",p:50000,s:"小輝日文"},{c:"カメラ",n:"RED KOMODO X",p:45000,s:"小輝日文"},{c:"カメラ",n:"RED KOMODO X Zマウント",p:40000,s:"小輝日文"},{c:"カメラ",n:"RED KOMODO 6K",p:30000,s:"小輝日文"},{c:"カメラ",n:"SONY VENICE2 8K",p:140000,s:"小輝日文"},{c:"カメラ",n:"SONY VENICE2 6K",p:120000,s:"小輝日文"},{c:"カメラ",n:"SONY VENICE",p:100000,s:"小輝日文"},{c:"カメラ",n:"SONY BURANO",p:83000,s:"小輝日文"},{c:"カメラ",n:"SONY PXW-FS7M2",p:12000,s:"小輝日文"},{c:"カメラ",n:"SONY FX9",p:25000,s:"小輝日文"},{c:"カメラ",n:"SONY FX6",p:18000,s:"小輝日文"},{c:"カメラ",n:"SONY FX3",p:20000,s:"小輝日文"},{c:"カメラ",n:"SONY FX9 Cine Style",p:33000,s:"小輝日文"},{c:"カメラ",n:"SONY FX6 Cine Style",p:29000,s:"小輝日文"},{c:"カメラ",n:"SONY FX3 Cine Style",p:27000,s:"小輝日文"},{c:"カメラ",n:"Canon EOS R5C",p:20000,s:"小輝日文"},{c:"カメラ",n:"Vision Research Phantom Flex4K",p:320000,s:"小輝日文"},{c:"カメラ",n:"Freefly Systems Ember S5K",p:60000,s:"小輝日文"},{c:"カメラ",n:"DJI Ronin 4D-6K",p:55000,s:"小輝日文"},{c:"カメラ",n:"Nikon ZR",p:18000,s:"小輝日文"},{c:"カメラ",n:"FUJIFILM GFX ETERNA 55",p:50000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI RCU-4",p:15000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI WVR-1",p:5000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI AMIRA用 ブリッジプレート SET",p:5000,s:"小輝日文"},{c:"カメラアクセサリー",n:"WOODEN CAMERA ALEXA Mini用 D-BOX PLUS",p:3000,s:"小輝日文"},{c:"カメラアクセサリー",n:"WOODEN CAMERA ALEXA Mini用 D-BOX",p:3000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI ALEXA Mini/MiniLF用 Lightweight リグセット",p:2000,s:"小輝日文"},{c:"カメラアクセサリー",n:"SONY VENICE用 エクステンションシステム",p:10000,s:"小輝日文"},{c:"カメラアクセサリー",n:"SONY AXS-R7",p:20000,s:"小輝日文"},{c:"カメラアクセサリー",n:"SONY VENICE用 エクステンションシステム2",p:20000,s:"小輝日文"},{c:"カメラアクセサリー",n:"RED RF-PL マウント変換 ELECTRONIC ND PACK",p:14000,s:"小輝日文"},{c:"カメラアクセサリー",n:"RED DSMC3用 RED TOUCH 7インチ LCD",p:10000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Semote DSMC3用 Semote Camera Controller",p:8000,s:"小輝日文"},{c:"カメラアクセサリー",n:"RED DSMC2用 RED EVF OLED",p:6000,s:"小輝日文"},{c:"カメラアクセサリー",n:"RED DSMC2用 V-LOCK BATTERY MODULE PRO",p:2000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Apple iPad mini",p:5000,s:"小輝日文"},{c:"カメラアクセサリー",n:"DJI Ronin 4D ハンドグリップ",p:3000,s:"小輝日文"},{c:"カメラアクセサリー",n:"DJI DJI 7インチモニター",p:7000,s:"小輝日文"},{c:"カメラアクセサリー",n:"DJI DJI PRO SSD 1TB",p:6000,s:"小輝日文"},{c:"カメラアクセサリー",n:"DJI Ronin 4D用 Focus Motor",p:3000,s:"小輝日文"},{c:"カメラアクセサリー",n:"DJI Ronin 4D Flex",p:7000,s:"小輝日文"},{c:"カメラ",n:"SONY α1",p:25000,s:"小輝日文"},{c:"カメラ",n:"SONY α7R Ⅲ",p:17000,s:"小輝日文"},{c:"カメラ",n:"SONY α7S Ⅲ",p:20000,s:"小輝日文"},{c:"カメラ",n:"SONY VLOGCAM ZV-1G",p:6000,s:"小輝日文"},{c:"カメラ",n:"Canon EOS 5D Mark IV",p:18000,s:"小輝日文"},{c:"カメラ",n:"Nikon D800",p:15000,s:"小輝日文"},{c:"カメラ",n:"Panasonic DC-GH5S",p:15000,s:"小輝日文"},{c:"カメラ",n:"FUJIFILM GFX100 Ⅱ",p:35000,s:"小輝日文"},{c:"カメラ",n:"SONY PXW-X400",p:25000,s:"小輝日文"},{c:"カメラ",n:"SONY PXW-Z280",p:12000,s:"小輝日文"},{c:"カメラ",n:"SONY PXW-Z190",p:10000,s:"小輝日文"},{c:"カメラ",n:"SONY PXW-Z90",p:10000,s:"小輝日文"},{c:"カメラ",n:"SONY PMW-300K2",p:15000,s:"小輝日文"},{c:"カメラ",n:"SONY FDR-AX100",p:8000,s:"小輝日文"},{c:"カメラ",n:"SONY FDR-AX60",p:7000,s:"小輝日文"},{c:"カメラ",n:"SONY DSC-RX100M5",p:7000,s:"小輝日文"},{c:"カメラ",n:"SONY DSC-RX0M2",p:3000,s:"小輝日文"},{c:"カメラ",n:"DJI Osmo Pocket 3",p:6000,s:"小輝日文"},{c:"カメラ",n:"DJI OSMO Pocket",p:3000,s:"小輝日文"},{c:"カメラ",n:"DJI Osmo 360アドベンチャーコンボ",p:8000,s:"小輝日文"},{c:"カメラ",n:"GoPro GoPro HERO12 BLACK",p:6000,s:"小輝日文"},{c:"カメラ",n:"GoPro GoPro HERO10 BLACK",p:5000,s:"小輝日文"},{c:"カメラ",n:"GoPro GoPro HERO7 BLACK",p:3000,s:"小輝日文"},{c:"カメラ",n:"GoPro GoPro MAX2 360",p:6000,s:"小輝日文"},{c:"カメラ",n:"Apple iPhone 15 Pro",p:6000,s:"小輝日文"},{c:"カメラ",n:"DJI Osmo Action 5 Pro",p:6000,s:"小輝日文"},{c:"カメラ",n:"Panasonic 4K POVCAM",p:10000,s:"小輝日文"},{c:"カメラ",n:"SONY FDR-X3000R",p:3000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 12mm T1.8",p:32000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 15mm T1.8",p:28000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 18mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 25mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 35mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 50mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 75mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 125mm T1.8",p:25000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 150mm T1.8",p:28000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 200mm T2.5",p:30000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Prime 280mm T2.8",p:32000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Zoom 24-75mm T2.8",p:60000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Zoom 45-135mm T2.8",p:60000,s:"小輝日文"},{c:"レンズ",n:"ARRI Signature Zoom 65-300mm T2.8",p:80000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 18mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 21mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 25mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 35mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 50-Nmm T1.0",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 75mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 90mm T1.5",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz HUGO 135mm T1.9",p:25000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 18mm T1.5",p:20000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 21mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 25mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 35mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 50mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 85mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 100mm T1.5",p:18000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Supreme Prime 135mm T1.5",p:20000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 15mm T2.9",p:9000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 25mm T2.1",p:8000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 35mm T2.1",p:8000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 50mm T2.1",p:8000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 85mm T2.1",p:8000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.3 XD 135mm T2.1",p:9000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 15mm T2.9",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 25mm T2.1",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 35mm T1.5 SUPER SPEED",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 50mm T1.5 SUPER SPEED",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 85mm T1.5 SUPER SPEED",p:5000,s:"小輝日文"},{c:"レンズ",n:"Cooke S8/i FF 25mm T1.4",p:25000,s:"小輝日文"},{c:"レンズ",n:"Cooke S8/i FF 32mm T1.4",p:25000,s:"小輝日文"},{c:"レンズ",n:"Cooke S8/i FF 50mm T1.4",p:25000,s:"小輝日文"},{c:"レンズ",n:"Cooke S8/i FF 75mm T1.4",p:25000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 18mm T2",p:20000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 25mm T2",p:18000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 35mm T2",p:18000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 50mm T2",p:18000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 75mm T2",p:18000,s:"小輝日文"},{c:"レンズ",n:"Cooke S7/i 135mm T2",p:20000,s:"小輝日文"},{c:"レンズ",n:"Cooke PANCHRO/i Classic FF 25mm T2.2",p:12000,s:"小輝日文"},{c:"レンズ",n:"Cooke PANCHRO/i Classic FF 35mm T2.2",p:12000,s:"小輝日文"},{c:"レンズ",n:"Cooke PANCHRO/i Classic FF 50mm T2.2",p:12000,s:"小輝日文"},{c:"レンズ",n:"Cooke PANCHRO/i Classic FF 75mm T2.2",p:12000,s:"小輝日文"},{c:"レンズ",n:"Leitz THALIA 24mm T3.6",p:18000,s:"小輝日文"},{c:"レンズ",n:"Leitz THALIA 35mm T2.6",p:18000,s:"小輝日文"},{c:"レンズ",n:"Leitz THALIA 55mm T2.8",p:18000,s:"小輝日文"},{c:"レンズ",n:"Leitz THALIA 100mm T2.2",p:18000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 18mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 25mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 35mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 50mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 75mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"Leitz Prime 100mm T1.8",p:38000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 14mm T2 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 20mm T1.5 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 24mm T1.5 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 35mm T1.5 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 50mm T1.5 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA FF High Speed Prime 85mm T1.5 PL",p:6000,s:"小輝日文"},{c:"レンズ",n:"SIGMA Aizu Prime 25mm T1.3 LF",p:12000,s:"小輝日文"},{c:"レンズ",n:"SIGMA Aizu Prime 35mm T1.3 LF",p:12000,s:"小輝日文"},{c:"レンズ",n:"SIGMA Aizu Prime 50mm T1.3 LF",p:12000,s:"小輝日文"},{c:"レンズ",n:"SIGMA Aizu Prime 75mm T1.3 LF",p:12000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 18mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 25mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 35mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 50mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 85mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA 135mm T1.5 PL",p:7000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA ONE 18mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA ONE 25mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA ONE 35mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA ONE 50mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA ONE 85mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA-P 18mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA-P 25mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA-P 35mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA-P 50mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"Tokina VISTA-P 85mm T1.5 PL",p:8000,s:"小輝日文"},{c:"レンズ",n:"LAOWA 12mm T2.9 Zero-D Cine PL",p:10000,s:"小輝日文"},{c:"レンズ",n:"LAOWA 24mm T14 2x Macro Periprobe PL",p:15000,s:"小輝日文"},{c:"レンズ",n:"IronGlass Soviet MKⅡ 28mm T3.6",p:10000,s:"小輝日文"},{c:"レンズ",n:"IronGlass Soviet MKⅡ 50mm T2.1",p:10000,s:"小輝日文"},{c:"レンズ",n:"IronGlass Soviet MKⅡ 58mm T2.1",p:10000,s:"小輝日文"},{c:"レンズ",n:"IronGlass Soviet MKⅡ 85mm T2.1",p:10000,s:"小輝日文"},{c:"レンズ",n:"NiSi ATHENA PRIME PL SET LENS",p:20000,s:"小輝日文"},{c:"レンズ",n:"NiSi ATHENA PRIME 14mm T2.4 PL",p:5000,s:"小輝日文"},{c:"レンズ",n:"IB/E OPTICS RAPTOR 60mm Macro T2.9",p:9000,s:"小輝日文"},{c:"レンズ",n:"IB/E OPTICS RAPTOR 100mm Macro T2.9",p:9000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM GNOSIS Macro 24mm T2.8",p:8000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM Arles Prime FF 18mm T1.4",p:6000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM Arles Prime FF 25mm T1.4",p:6000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM Arles Prime FF 35mm T1.4",p:6000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM Arles Prime FF 50mm T1.4",p:6000,s:"小輝日文"},{c:"レンズ",n:"DZOFILM Arles Prime FF 75mm T1.4",p:6000,s:"小輝日文"},{c:"レンズ",n:"HANSE INNO TECH Celere HS 18.5mm T1.5",p:8000,s:"小輝日文"},{c:"レンズ",n:"HANSE INNO TECH Celere HS 25mm T1.5",p:7000,s:"小輝日文"},{c:"レンズ",n:"Angenieux Optimo Ultra 12x FF/VV",p:100000,s:"小輝日文"},{c:"レンズ",n:"Angenieux EZ-1 45-135mm T3 FF/VV",p:20000,s:"小輝日文"},{c:"レンズ",n:"Angenieux EZ-2 22-60mm T3 FF/VV",p:20000,s:"小輝日文"},{c:"レンズ",n:"Cooke Varotal/i FF ZOOM 30-95mm T2.9",p:60000,s:"小輝日文"},{c:"レンズ",n:"Cooke Varotal/i FF ZOOM 85-215mm T2.9",p:60000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CZ.2 28-80mm T2.9",p:25000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CZ.2 70-200mm T2.9",p:25000,s:"小輝日文"},{c:"レンズ",n:"Leitz 25-75mm T2.8",p:80000,s:"小輝日文"},{c:"レンズ",n:"Leitz 55-125mm T2.8",p:80000,s:"小輝日文"},{c:"レンズ",n:"FUJINON Premista 19-45mm T2.9",p:50000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI BP-8 ブリッジプレート SET",p:4000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI BP-6 ブリッジプレート SET",p:3000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI Φ15 ロッド 25cm",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI Φ19 ロッド 44cm",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Small HD CINE 7",p:8000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Small HD 703 UltraBright",p:11000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Small HD 702 Touch",p:6000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Small HD 502",p:4000,s:"小輝日文"},{c:"カメラアクセサリー",n:"TVLogic F-5A",p:2500,s:"小輝日文"},{c:"カメラアクセサリー",n:"TVLogic VFM-058W",p:2500,s:"小輝日文"},{c:"カメラアクセサリー",n:"SONY HDVF-EL75+VFH-790",p:10000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Zacuto KAMELEON PRO EVF",p:6000,s:"小輝日文"},{c:"カメラアクセサリー",n:"NOGA NOGAアーム",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"NOGA NOGAアーム (M)",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"NOGA NOGAアーム (S)",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Manfrotto マジックアーム SET",p:2000,s:"小輝日文"},{c:"カメラアクセサリー",n:"Manfrotto NANOクランプ",p:500,s:"小輝日文"},{c:"カメラアクセサリー",n:"Manfrotto スーパークランプ",p:500,s:"小輝日文"},{c:"カメラアクセサリー",n:"Manfrotto フリクションアーム",p:500,s:"小輝日文"},{c:"カメラアクセサリー",n:"PROTECH HDP-2000F プロンプター",p:20000,s:"小輝日文"},{c:"カメラアクセサリー",n:"PROTECH HDP-1500F プロンプター",p:20000,s:"小輝日文"},{c:"カメラアクセサリー",n:"BIRNS&SWAYER ブルーモジュラーハンドル",p:5000,s:"小輝日文"},{c:"カメラアクセサリー",n:"TILTA ハンドグリップ",p:2000,s:"小輝日文"},{c:"カメラアクセサリー",n:"ARRI ショルダーグリップ S-2",p:10000,s:"小輝日文"},{c:"カメラアクセサリー",n:"IDX V-Vプレート",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"IDX Vマウント-キャノン4pin",p:1000,s:"小輝日文"},{c:"カメラアクセサリー",n:"WOODEN CAMERA クランプ付 Vマウント",p:1500,s:"小輝日文"},{c:"レンズ",n:"FUJINON UA13×4.5 BERD",p:35000,s:"小輝日文"},{c:"レンズ",n:"FUJINON UA24×7.8 BEZD",p:35000,s:"小輝日文"},{c:"レンズ",n:"FUJINON UA46×9.5 BERD",p:70000,s:"小輝日文"},{c:"レンズ",n:"FUJINON UA22×4.8 BEZD",p:35000,s:"小輝日文"},{c:"レンズ",n:"FUJINON UA80×9 BESM",p:150000,s:"小輝日文"},{c:"レンズ",n:"Canon HJ11×4.7",p:20000,s:"小輝日文"},{c:"レンズ",n:"Canon HJ14×4.3",p:20000,s:"小輝日文"},{c:"レンズ",n:"Canon HJ21×7.8",p:20000,s:"小輝日文"},{c:"レンズ",n:"Canon HJ22×7.6",p:20000,s:"小輝日文"},{c:"レンズ",n:"Canon HJ40×10",p:50000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Otus 28mm F1.4",p:8000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Otus 55mm F1.4",p:7000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Otus 85mm F1.4",p:7000,s:"小輝日文"},{c:"レンズ",n:"ZEISS Otus 100mm F1.4",p:7000,s:"小輝日文"},{c:"レンズ",n:"Canon CN-E PRIME SET LENS",p:25000,s:"小輝日文"},{c:"レンズ",n:"Canon CN-E 20mm T1.5",p:6000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 14mm F2.8L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 24mm F1.4L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 35mm F1.4L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 50mm F1.2L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 85mm F1.2L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 85mm F1.4L IS",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 100mm Macro F2.8",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 135mm F2L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon EF 300mm F2.8L",p:8000,s:"小輝日文"},{c:"レンズ",n:"Canon TS-E 17mm F4",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon TS-E 24mm F3.5L",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon TS-E 90mm F2.8",p:4000,s:"小輝日文"},{c:"レンズ",n:"Canon TS-E 135mm Macro F4",p:4000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 15mm T2.9 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 21mm T2.9 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 25mm T2.1 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 35mm T1.5 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 50mm T1.5 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"ZEISS CP.2 85mm T1.5 EF",p:5000,s:"小輝日文"},{c:"レンズ",n:"Cosina/ZEISS ZE SET LENS",p:15000,s:"小輝日文"},{c:"レンズ",n:"Cosina/ZEISS ZF SET LENS",p:10000,s:"小輝日文"},{c:"レンズ",n:"LOCK CIRCLE PRIME CIRCLE XT SET LENS",p:20000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 14mm F1.8 EF",p:4000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 24mm F1.4 EF",p:4000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 35mm F1.4 EF",p:4000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 50mm F1.4 EF",p:4000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 85mm F1.4 EF",p:4000,s:"小輝日文"},{c:"レンズ",n:"SIGMA DG ART 135mm F1.8 EF",p:4000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler Cine 75 HD HEAD",p:15000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler Cine 30 HD HEAD",p:13000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler Studio 9+9 HEAD",p:13000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler Studio 7+7 HEAD",p:12000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler VIDEO 30 HEAD",p:15000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler VIDEO 25 HEAD",p:12000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler EFP 2 CF トライポッド",p:5000,s:"小輝日文"},{c:"三脚・雲台",n:"OConnor 2575D",p:15000,s:"小輝日文"},{c:"三脚・雲台",n:"OConnor 2560",p:16000,s:"小輝日文"},{c:"三脚・雲台",n:"Ronford HD FlatBase TRIPOD",p:6000,s:"小輝日文"},{c:"三脚・雲台",n:"Ronford HD TRIPOD",p:6000,s:"小輝日文"},{c:"三脚・雲台",n:"Ronford MD TRIPOD",p:6000,s:"小輝日文"},{c:"三脚・雲台",n:"Ronford MD 2 STAGE TRIPOD",p:6000,s:"小輝日文"},{c:"三脚・雲台",n:"Ronford MD カーボン TRIPOD",p:6000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler VIDEO 20 3段",p:10000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler VIDEO 20 Big/Baby",p:10000,s:"小輝日文"},{c:"三脚・雲台",n:"Sachtler VIDEO 18",p:7000,s:"小輝日文"},{c:"三脚・雲台",n:"SHOTOKU TT-66L トライポッド",p:1500,s:"小輝日文"},{c:"三脚・雲台",n:"SHOTOKU TT-66 トライポッド",p:1000,s:"小輝日文"},{c:"三脚・雲台",n:"GITZO ベビートライアングル",p:1000,s:"小輝日文"},{c:"三脚・雲台",n:"Cardellini Φ150用 トライハット",p:3000,s:"小輝日文"},{c:"三脚・雲台",n:"SCHULZ フラットベース ハイハット",p:3000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI WCU-4",p:30000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI WCU-4 コントローラー",p:15000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI SXU-1",p:15000,s:"小輝日文"},{c:"ARRI ZMU-3",n:"ARRI ZMU-3",p:15000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI Hi-5 SXコントローラー",p:20000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI Hi-5 コントローラー",p:25000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI RIA-1",p:13000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI AMC-1/cforce Plusモーター SET",p:8000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI AMC-1/cforce miniモーター SET",p:8000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI cforce mini RF モーター",p:15000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI cforce Plus モーター",p:5000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI cforce mini モーター",p:5000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI CLM-4 モーター",p:4000,s:"小輝日文"},{c:"レンズアクセサリー",n:"ARRI UMC-4/CLM-4モーター SET",p:11000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"SONY BVM-X300",p:35000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"SONY BVM-E170",p:20000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"SONY PVM-A250",p:15000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"SONY PVM-A170",p:11000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"SONY PVM-740",p:6000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 503 UltraBright",p:8000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD ULTRA 5",p:7000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD Indie 5",p:5000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 502",p:4000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 703 UltraBright",p:11000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD CINE 7",p:8000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 702 Touch DSMC3",p:7000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 702 Touch",p:6000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 702 Touch BOLT 4K 750 TX",p:12000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 702 Touch BOLT 4K 750 RX",p:12000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD 703 BOLT Director's bundle",p:17000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD CINE 7 500 TX",p:15000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK FOCUS BOLT 500 TX",p:8000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TVLogic F-5A",p:2500,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TVLogic VFM-058W",p:2500,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 4K MAX 2レシーバー",p:48000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 4K LT MAX 2レシーバー",p:38000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT XT 3000 2レシーバー",p:38000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 4K LT 750 2レシーバー",p:20000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT XT 500 2レシーバー",p:20000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 500 2レシーバー",p:12000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 6 LT 1500 1レシーバー",p:25000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT 6 LT 750 1レシーバー",p:16000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK Ace 750 1レシーバー",p:7000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK BOLT SIDEKICK XT",p:7000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"TERADEK 4K ARRAY",p:6000,s:"小輝日文"},{c:"モニター・トランスミッター",n:"Small HD ULTRA 5 BOLT 6 750 RX",p:13000,s:"小輝日文"},{c:"バッテリー・電源",n:"bebob V290RM",p:2000,s:"小輝日文"},{c:"バッテリー・電源",n:"bebob V150 Micro",p:1500,s:"小輝日文"},{c:"バッテリー・電源",n:"bebob V98 Micro",p:1000,s:"小輝日文"},{c:"バッテリー・電源",n:"IDX CUE-D300",p:2500,s:"小輝日文"},{c:"バッテリー・電源",n:"IDX DUO-C198P",p:1800,s:"小輝日文"},{c:"バッテリー・電源",n:"IDX DUO-C198",p:1800,s:"小輝日文"},{c:"バッテリー・電源",n:"IDX DUO-C190",p:1000,s:"小輝日文"},{c:"バッテリー・電源",n:"IDX DUO-C98P",p:1000,s:"小輝日文"},{c:"バッテリー・電源",n:"PROTECH BP-270Li",p:1500,s:"小輝日文"},{c:"バッテリー・電源",n:"Hawk-woods VL-M150D",p:1500,s:"小輝日文"},{c:"バッテリー・電源",n:"CORE SWX Helix Max 150 V",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI MB-20",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"Chrosziel MB-565",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"Chrosziel 6.6×6.6 MATTEBOX",p:8000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-6×6",p:10000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-25 3stage",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-25 2stage",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-15 3stage",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-5 3stage",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-5 2stage",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"ARRI LMB-4×5",p:5000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"KONDOR BLUE 4×5 MATTE BOX",p:2500,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×4 ND Schneider",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×4 ND TIFFEN",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"5×5 ND",p:12000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 WSND-ES (0.3)",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 WSND-ES (0.6)",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 WSND-ES (0.9)",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 WSND-ES (1.2)",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 WSND-ES (1.5)",p:2000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 ND (0.3, 0.6, 0.9) TIFFEN",p:3500,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 ND (1.2) TIFFEN",p:1500,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 ND (1.5)",p:1500,s:"小輝日文"},{c:"マットボックス・フィルター",n:"4×5.65 ND (1.8)",p:1500,s:"小輝日文"},{c:"マットボックス・フィルター",n:"6.6×6.6 ND (0.3)",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"6.6×6.6 ND (0.6)",p:3000,s:"小輝日文"},{c:"マットボックス・フィルター",n:"6.6×6.6 ND (0.9)",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Sound Devices 833",p:10000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"PROTECH FS-302P",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Roland R-88",p:6000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Roland R-4Pro",p:4000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"TASCAM DR-60D",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"TASCAM DR-40",p:2000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Panasonic デュアル RAMSA",p:12000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Panasonic シングル RAMSA",p:7000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"SENNHEISER AVX-MKE2",p:5000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"SONY UWP-D21",p:5000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"RODE NTG3",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"audio-technica AT4053b",p:3000,s:"小輝日文"},{c:"照明",n:"ARRI SkyPanel S30-C",p:10000,s:"小輝日文"},{c:"照明",n:"Aputure LS 600c Pro Ⅱ",p:14000,s:"小輝日文"},{c:"照明",n:"Aputure LS 600X Pro",p:10000,s:"小輝日文"},{c:"照明",n:"Aputure LS 600d Pro",p:9000,s:"小輝日文"},{c:"照明",n:"Aputure LS 300X",p:6000,s:"小輝日文"},{c:"照明",n:"Aputure LS 60X",p:3000,s:"小輝日文"},{c:"照明",n:"Aputure Nova P300c",p:7000,s:"小輝日文"},{c:"照明",n:"Aputure amaran P60c",p:3000,s:"小輝日文"},{c:"照明",n:"Aputure amaran 150c",p:3000,s:"小輝日文"},{c:"照明",n:"Aputure MC Pro",p:2000,s:"小輝日文"},{c:"照明",n:"NANLITE Forza 500B Ⅱ",p:8000,s:"小輝日文"},{c:"照明",n:"NANLITE Forza 300B",p:5000,s:"小輝日文"},{c:"照明",n:"Litepanels Gemini 2×1",p:8000,s:"小輝日文"},{c:"照明",n:"Litepanels Astra 6X",p:5000,s:"小輝日文"},{c:"照明",n:"Litepanels 1×1 BI-COLOR",p:3000,s:"小輝日文"},{c:"照明",n:"COMET CT-2400 ESII",p:5000,s:"小輝日文"},{c:"照明",n:"Avenger スタンド",p:1000,s:"小輝日文"},{c:"照明",n:"matthews スタンド",p:1000,s:"小輝日文"},{c:"収録メディア",n:"Codex SXR Capture Drive 2TB",p:20000,s:"小輝日文"},{c:"収録メディア",n:"Codex SXR Capture Drive 1TB",p:15000,s:"小輝日文"},{c:"収録メディア",n:"Codex XR Capture Drive 512GB",p:10000,s:"小輝日文"},{c:"収録メディア",n:"Codex SXR シングルドック TB3",p:18000,s:"小輝日文"},{c:"収録メディア",n:"Codex Compact Drive 2TB",p:25000,s:"小輝日文"},{c:"収録メディア",n:"Codex Compact Drive 1TB",p:15000,s:"小輝日文"},{c:"収録メディア",n:"Codex Compact Drive シングルドッグ",p:18000,s:"小輝日文"},{c:"収録メディア",n:"RED MINI-MAG 960GB",p:12000,s:"小輝日文"},{c:"収録メディア",n:"RED MINI-MAG 512GB",p:6000,s:"小輝日文"},{c:"収録メディア",n:"RED MINI-MAG 480GB",p:6000,s:"小輝日文"},{c:"収録メディア",n:"SONY AXS-A1T S66 1TB",p:20000,s:"小輝日文"},{c:"収録メディア",n:"CFast 2.0 512GB",p:3000,s:"小輝日文"},{c:"収録メディア",n:"CFast 2.0 256GB",p:2000,s:"小輝日文"},{c:"収録メディア",n:"SxS Pro+ 256GB",p:3000,s:"小輝日文"},{c:"収録メディア",n:"XQD 120GB",p:2000,s:"小輝日文"},{c:"収録メディア",n:"SONY SFG256T SD 256GB",p:1500,s:"小輝日文"},{c:"特機",n:"DJI Ronin 4D-8K",p:65000,s:"小輝日文"},{c:"特機",n:"DJI Ronin 4D-6K",p:55000,s:"小輝日文"},{c:"特機",n:"DJI Ronin 2",p:50000,s:"小輝日文"},{c:"特機",n:"DJI RS 4 PRO",p:12000,s:"小輝日文"},{c:"特機",n:"DJI RS 3 PRO",p:10000,s:"小輝日文"},{c:"特機",n:"DJI RS 2",p:8000,s:"小輝日文"},{c:"特機",n:"Freefly MoVI Pro",p:30000,s:"小輝日文"},{c:"特機",n:"STEADICAM AERO",p:50000,s:"小輝日文"},{c:"特機",n:"STEADICAM PILOT",p:20000,s:"小輝日文"},{c:"特機",n:"Libec NEXUS",p:15000,s:"小輝日文"},{c:"特機",n:"iFOOTAGE スライダー",p:5000,s:"小輝日文"},{c:"特機",n:"EGRIPMENT スライダー",p:5000,s:"小輝日文"},{c:"特機",n:"FLOWCINE Serene",p:10000,s:"小輝日文"},{c:"特機",n:"Manfrotto ジブ",p:8000,s:"小輝日文"},{c:"特機",n:"DJI トランスミッション モニター付",p:13000,s:"小輝日文"},{c:"システム機器",n:"Apple Mac Studio",p:45000,s:"小輝日文"},{c:"システム機器",n:"Apple MacBook Pro 16inch M1 Max",p:30000,s:"小輝日文"},{c:"システム機器",n:"Apple MacBook Air M5",p:10000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Teranex AV",p:6000,s:"小輝日文"},{c:"システム機器",n:"magewell USB Capture SDI Plus",p:3000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Ultra Studio HD Mini",p:3000,s:"小輝日文"},{c:"システム機器",n:"TERADEK COLR Duo",p:5000,s:"小輝日文"},{c:"システム機器",n:"FSI BoxIO 4K LUT BOX",p:5000,s:"小輝日文"},{c:"システム機器",n:"AJA ColorBox",p:5000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design スマートビデオハブ 40×40",p:8000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design スマートビデオハブ 20×20",p:5000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design ATEM Mini Pro",p:5000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design HyperDeck Studio HD Mini",p:5000,s:"小輝日文"},{c:"システム機器",n:"AJA Ki Pro Ultra 12G",p:10000,s:"小輝日文"},{c:"システム機器",n:"Atomos Shogun Connect",p:8000,s:"小輝日文"},{c:"システム機器",n:"Atomos Shogun 7",p:6000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"SENNHEISER 2000シリーズ ワイヤレス",p:8000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"SENNHEISER G4 ワイヤレス",p:5000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"DJI MIC 2",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"RODE Wireless PRO",p:4000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"インカム 8chシステム",p:15000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"インカム ベルトパック",p:2000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Ultra Studio 4K Mini",p:5000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Hyper Deck Studio Mini",p:6000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Hyper Deck Studio HD Plus",p:7000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design Video Assist7 12G HDR",p:5000,s:"小輝日文"},{c:"システム機器",n:"ATOMOS SHOGUN CLASSIC",p:10000,s:"小輝日文"},{c:"システム機器",n:"ATOMOS NINJA ULTRA",p:6000,s:"小輝日文"},{c:"システム機器",n:"Sound Devices PIX240i",p:15000,s:"小輝日文"},{c:"システム機器",n:"Sound Devices PIX-E7",p:12000,s:"小輝日文"},{c:"システム機器",n:"SONY AXS-R7",p:20000,s:"小輝日文"},{c:"システム機器",n:"SONY HDC-3200",p:45000,s:"小輝日文"},{c:"システム機器",n:"SONY HDC-3100",p:40000,s:"小輝日文"},{c:"システム機器",n:"SONY HDCU-3100",p:20000,s:"小輝日文"},{c:"システム機器",n:"PROTECH 4K OPT MK Ⅱ",p:50000,s:"小輝日文"},{c:"システム機器",n:"PROTECH 4K OPT",p:40000,s:"小輝日文"},{c:"システム機器",n:"光ケーブル 100m",p:8000,s:"小輝日文"},{c:"システム機器",n:"光ケーブル 50m",p:5000,s:"小輝日文"},{c:"システム機器",n:"光ケーブル 30m",p:5000,s:"小輝日文"},{c:"システム機器",n:"ARRI RCU-4",p:15000,s:"小輝日文"},{c:"システム機器",n:"Roland V-1HD+",p:8000,s:"小輝日文"},{c:"システム機器",n:"Blackmagic Design ATEM Mini Extreme ISO",p:12000,s:"小輝日文"},{c:"システム機器",n:"Tentacle Sync E",p:2000,s:"小輝日文"},{c:"システム機器",n:"Timecode Systems UltraSync ONE",p:3000,s:"小輝日文"},{c:"システム機器",n:"BNC HD 50m",p:1000,s:"小輝日文"},{c:"システム機器",n:"BNC HD 30m",p:600,s:"小輝日文"},{c:"システム機器",n:"BNC HD 20m",p:400,s:"小輝日文"},{c:"システム機器",n:"BNC HD 10m",p:200,s:"小輝日文"},{c:"システム機器",n:"キャノン 100m",p:2000,s:"小輝日文"},{c:"システム機器",n:"キャノン 50m",p:1000,s:"小輝日文"},{c:"システム機器",n:"キャノン 30m",p:600,s:"小輝日文"},{c:"システム機器",n:"キャノン 8chマルチ 20m",p:3000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Clear-Com FreeSpeak Ⅱ 5ch SET",p:40000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Clear-Com クリアカム 10ch SET",p:20000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"Clear-Com クリアカム 2ch SET",p:5000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND Solidcom Roaming Hub 8S",p:40000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND Solidcom C1 Pro-HUB8S",p:18000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND Solidcom C1-HUB8S",p:16000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND Solidcom M1",p:12000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND Solidcom C1 Pro-4S",p:8000,s:"小輝日文"},{c:"オーディオ・コミュニケーション",n:"MOTOROLA トランシーバー",p:2000,s:"小輝日文"},{c:"その他",n:"養生マット (L)",p:800,s:"小輝日文"},{c:"その他",n:"養生マット (M)",p:500,s:"小輝日文"},{c:"その他",n:"ターンテーブル 30cm",p:2000,s:"小輝日文"},{c:"その他",n:"脚立 (大)",p:1000,s:"小輝日文"},{c:"その他",n:"脚立 (中)",p:500,s:"小輝日文"},{c:"その他",n:"脚立 (小)",p:500,s:"小輝日文"},{c:"その他",n:"アルミ足場台",p:800,s:"小輝日文"},{c:"その他",n:"E・Z UP テント",p:5000,s:"小輝日文"},{c:"その他",n:"アップルボックス フル",p:500,s:"小輝日文"},{c:"その他",n:"アップルボックス ハーフ",p:500,s:"小輝日文"},{c:"その他",n:"アップルボックス クォーター",p:500,s:"小輝日文"}];
 var M=[{c:"カメラ",n:"ARRI ALEXA 35",p:150000},{c:"カメラ",n:"ARRI ALEXA mini [ PL/EF ]",p:100000},{c:"カメラ",n:"RED GEMINI 5K S35 [ PL / EF ]",p:50000},{c:"カメラ",n:"RED RANGER GEMINI 5K [ PL / EF ]",p:70000},{c:"カメラ",n:"RED V-RAPTOR 8K VV [RF]",p:80000},{c:"カメラ",n:"RED KOMODO 6K [RF] & Indie 7 (EF変換付)",p:30000},{c:"カメラ",n:"Blackmagic Pocket Cinema Camera 6K [PL]",p:15000},{c:"カメラ",n:"Blackmagic Pocket Cinema Camera 4K (EF変換付)",p:8000},{c:"カメラ",n:"SONY FX6",p:18000},{c:"カメラ",n:"SONY FX3",p:20000},{c:"カメラ",n:"SONY α7 R Ⅳ",p:18000},{c:"カメラ",n:"SONY α7 S Ⅲ",p:20000},{c:"カメラ",n:"SONY α7 Ⅲ",p:15000},{c:"カメラ",n:"GoPro Hero 10 Black",p:5000},{c:"カメラ",n:"GoPro Hero 9 Black",p:5000},{c:"カメラ",n:"GoPro Hero 8 Black",p:5000},{c:"カメラ",n:"DJI Air 2S",p:8000},{c:"カメラ",n:"DJI プロペラガード (Air 2S用)",p:1000},{c:"カメラ",n:"DJI バッテリー3本 (Mavic Mini用)",p:1000},{c:"カメラアクセサリー",n:"ARRI リモートスイッチ [RS-4]",p:1000},{c:"カメラアクセサリー",n:"ARRI",p:500},{c:"カメラアクセサリー",n:"ARRI ビューファインダ－アダプター",p:1000},{c:"カメラアクセサリー",n:"ARRI φ15mm EVF ブラケット",p:3000},{c:"カメラアクセサリー",n:"Wooden A-BOX",p:1000},{c:"カメラアクセサリー",n:"Wooden D-BOX",p:3000},{c:"カメラアクセサリー",n:"RED RED EVF",p:2500},{c:"カメラアクセサリー",n:"ARRI BP-8 [スライドベースSET]",p:4000},{c:"カメラアクセサリー",n:"ARRI スライドベース 300mm",p:1000},{c:"カメラアクセサリー",n:"Wooden スライドベース 300mm",p:1000},{c:"カメラアクセサリー",n:"Wooden ロングスライドベース 450mm",p:2000},{c:"カメラアクセサリー",n:"ARRI ロングスライドベース 450mm",p:2000},{c:"カメラアクセサリー",n:"WOODEN マスタートップハンドル",p:1500},{c:"カメラアクセサリー",n:"RBI ブルーモジュラーハンドル",p:5000},{c:"カメラアクセサリー",n:"ARRI デュアルハンドル",p:1000},{c:"カメラアクセサリー",n:"Wooden FX6用 トッププレート",p:1500},{c:"カメラアクセサリー",n:"SmallRig ケージ (BMPCC 4K/6K用)",p:500},{c:"カメラアクセサリー",n:"SmallRig ケージ (BMPCC 4K/6K用) ※BMPCC発注時",p:0},{c:"カメラアクセサリー",n:"SmallRig ケージ (SONY FX3用)",p:1500},{c:"カメラアクセサリー",n:"SmallRig ケージ (SONY α用)",p:500},{c:"カメラアクセサリー",n:"SmallRig ケージ (SONY α用) ※α発注時",p:0},{c:"カメラアクセサリー",n:"SmallRig ケージ (CANON用)",p:500},{c:"カメラアクセサリー",n:"Wooden φ15mm ユニバーサルプレート",p:3000},{c:"カメラアクセサリー",n:"RedrockMicro φ15mm ユニバーサルプレート (HD)",p:3000},{c:"カメラアクセサリー",n:"SmallRig φ15mm レールブロック付きショルダーパッド",p:500},{c:"カメラアクセサリー",n:"Smallrig φ15mm デュアルロッドサポート [2663]",p:500},{c:"カメラアクセサリー",n:"－ 各",p:1000},{c:"カメラアクセサリー",n:"－ 150mm / 200mm / 230mm / 300mm / 380mm 各",p:1000},{c:"カメラアクセサリー",n:"－ φ19mm シングルロッドクランプ",p:500},{c:"カメラアクセサリー",n:"Wooden φ15mm シングルロッドクランプ",p:500},{c:"カメラアクセサリー",n:"SmallRig φ15mm シングルロッドクランプ",p:500},{c:"カメラアクセサリー",n:"SmallRig BMPCC用 φ15mm シングルロッドクランプ",p:500},{c:"カメラアクセサリー",n:"SmallRig φ15mm ベースプレート & ロッドクランプ",p:500},{c:"カメラアクセサリー",n:"- φ19mm - φ15mm 変換",p:300},{c:"カメラアクセサリー",n:"- φ15mm - φ12mm 変換",p:300},{c:"カメラアクセサリー",n:"bebob ホットスワップアダプター",p:4000},{c:"カメラアクセサリー",n:"IDX VVプレート",p:1000},{c:"カメラアクセサリー",n:"NEP Vマウントプレート 2連",p:1000},{c:"カメラアクセサリー",n:"IDX Vマウントプレート φ15mm ロッドコネクター付き",p:1000},{c:"カメラアクセサリー",n:"SmallRig Vマウントプレート φ15mm ロッドコネクター付き",p:1000},{c:"カメラアクセサリー",n:"- 24V パワーケーブル 10m (RANGER GEMINI用)",p:1000},{c:"カメラアクセサリー",n:"- 24V パワーケーブル 30m",p:1000},{c:"カメラアクセサリー",n:"- D-TAPケーブル (RED用)",p:500},{c:"カメラアクセサリー",n:"Blackmagic D-TAPケーブル (BMPCC 4K/6K用)",p:1000},{c:"カメラアクセサリー",n:"Blackmagic D-TAPケーブル (SmallHD用)",p:1000},{c:"カメラアクセサリー",n:"Blackmagic D-TAPケーブル (Video assist用)",p:1000},{c:"カメラアクセサリー",n:"Blackmagic D-TAPケーブル (KOMODO用)",p:1000},{c:"カメラアクセサリー",n:"Blackmagic D-TAPケーブル (Nucleus用)",p:1000},{c:"カメラアクセサリー",n:"Manfrotto DVプレート [577]",p:500},{c:"カメラアクセサリー",n:"Manfrotto DVプレート (大) [357-1]",p:500},{c:"カメラアクセサリー",n:"SmallRig φ15mm ショルダーリグキット",p:1000},{c:"カメラアクセサリー",n:"SmallRig シュー付きトップハンドル",p:300},{c:"カメラアクセサリー",n:"SmallRig NATO ハンドル KIT",p:300},{c:"カメラアクセサリー",n:"SmallRig NATO ロック",p:300},{c:"カメラアクセサリー",n:"SmallRig NATO クランプ",p:500},{c:"カメラアクセサリー",n:"SmallRig NATO レール",p:300},{c:"カメラアクセサリー",n:"Wooden NATO レール ロング",p:300},{c:"カメラアクセサリー",n:"koolehaoda ミニクイックリリースプレート 2個 SET",p:300},{c:"カメラアクセサリー",n:"SmallRig チーズプレート (大)",p:500},{c:"カメラアクセサリー",n:"SmallRig チーズプレート (小)",p:500},{c:"カメラアクセサリー",n:"TOMOCA Lanc リモートケーブル 10m",p:500},{c:"カメラアクセサリー",n:"GoPro チェストマウントハーネス",p:500},{c:"カメラアクセサリー",n:"GoPro サクションカップ",p:500},{c:"カメラアクセサリー",n:"GoPro スリムスケルトンハウジング",p:500},{c:"カメラアクセサリー",n:"GoPro フローティ",p:500},{c:"カメラアクセサリー",n:"GoPro メディアモジュラー",p:500},{c:"カメラアクセサリー",n:"GoPro スポーツキット",p:800},{c:"カメラアクセサリー",n:"GoPro ライトモジュラー [ALTSC-001-AS]",p:500},{c:"カメラアクセサリー",n:"GoPro ジョーズフレックスクランプマウント",p:500},{c:"カメラアクセサリー",n:"GoPro ヘッドセットベルト",p:500},{c:"カメラアクセサリー",n:"GoPro 3WAY [グリップ/アーム/三脚]",p:500},{c:"カメラアクセサリー",n:"GoPro",p:500},{c:"カメラアクセサリー",n:"GoPro アクセサリー類",p:1500},{c:"カメラアクセサリー",n:"GoPro ザ・リモート [ARMTE-003-AS]",p:1200},{c:"収録メディア",n:"SanDisk CFast 2.0 256GB",p:8000},{c:"収録メディア",n:"Angelbird CFast 2.0 256GB (2枚組)",p:8000},{c:"収録メディア",n:"Samsung ポータブルSSD 2TB [T7]",p:8000},{c:"収録メディア",n:"Samsung ポータブルSSD 1TB [T5]",p:4000},{c:"収録メディア",n:"Atomos ポータブルSSD 480GB",p:3000},{c:"収録メディア",n:"RED MINI-MAG 480GB",p:8000},{c:"収録メディア",n:"SONY CF express Type A 320GB",p:7000},{c:"収録メディア",n:"SONY CF express Type A 160GB",p:5000},{c:"収録メディア",n:"RED CF express Type B 1TB (DSMC3用)",p:8000},{c:"収録メディア",n:"RED CF express Type B 660GB (DSMC3用)",p:8000},{c:"収録メディア",n:"SONY CF express Type B 256GB",p:7000},{c:"収録メディア",n:"SONY XQDカード 240GB",p:5000},{c:"収録メディア",n:"SONY XQDカード 120GB",p:4000},{c:"収録メディア",n:"SONY SDXCカード 256GB",p:5000},{c:"収録メディア",n:"TOSHIBA SDXCカード 128GB",p:3500},{c:"収録メディア",n:"SONY SDXCカード 128GB",p:4000},{c:"収録メディア",n:"SONY SDXCカード 64GB",p:2000},{c:"収録メディア",n:"SanDisk SDHCカード 16GB",p:500},{c:"収録メディア",n:"SanDisk SDHCカード 32GB",p:1000},{c:"収録メディア",n:"TOSHIBA マイクロSDXCカード 128GB",p:2000},{c:"収録メディア",n:"SanDisk マイクロSDXCカード 128GB",p:2000},{c:"収録メディア",n:"SanDisk マイクロSDXCカード 64GB",p:1000},{c:"収録メディア",n:"SanDisk CFast カードリーダー",p:1000},{c:"収録メディア",n:"Angelbird CFast 2.0 カードリーダー",p:1000},{c:"収録メディア",n:"RED MINI-MAG カードリーダー",p:3000},{c:"収録メディア",n:"SONY CF express Type A / SD カードリーダー",p:1000},{c:"収録メディア",n:"SanDisk CF express Type B カードリーダー",p:1000},{c:"収録メディア",n:"SONY XQD/SDカードリーダー",p:500},{c:"収録メディア",n:"SONY SDカードリーダー",p:500},{c:"レンズ",n:"Zeiss Master Prime 18mm T1.3 [PL]",p:18000},{c:"レンズ",n:"Zeiss Master Prime 25mm T1.3 [PL]",p:18000},{c:"レンズ",n:"Zeiss Master Prime 32mm T1.3 [PL]",p:18000},{c:"レンズ",n:"Zeiss Master Prime 50mm T1.3 [PL]",p:18000},{c:"レンズ",n:"Zeiss Master Prime 75mm T1.3 [PL]",p:18000},{c:"レンズ",n:"Zeiss Master Prime 135mm T1.3 [PL]",p:20000},{c:"レンズ",n:"IB_E RAPTOR 60mm Macro T2.9 [PL]",p:9000},{c:"レンズ",n:"IB_E RAPTOR 100mm Macro T2.9 [PL]",p:9000},{c:"レンズ",n:"IB_E RAPTOR 180mm Macro T2.9 [PL]",p:9000},{c:"レンズ",n:"DZOFILM Arles Prim FF 25mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 35mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 40mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 50mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 75mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 100mm T1.4 [PL]",p:6000},{c:"レンズ",n:"DZOFILM Arles Prim FF 135mm T1.8 [PL]",p:6000},{c:"レンズ",n:"LAOWA 12mm T2.9 Zero-D Cine [PL]",p:10000},{c:"レンズ",n:"LAOWA",p:15000},{c:"レンズ",n:"Canon",p:25000},{c:"レンズ",n:"Canon CN-E 14mm T3.1 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 20mm T1.5 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 24mm T1.5 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 35mm T1.5 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 50mm T1.3 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 85mm T1.3 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Canon CN-E 135mm T2.2 L F(PRIME Lens) [EF]",p:6000},{c:"レンズ",n:"Cosina/ZEISS",p:18000},{c:"レンズ",n:"Leica",p:30000},{c:"レンズ",n:"SIGMA High Speed Zoom 18-35mm T2 [EF]",p:7000},{c:"レンズ",n:"SIGMA High Speed Zoom 50-100mm T2 [EF]",p:7000},{c:"レンズ",n:"Canon 100mm F2.8L Macro IS USM [EF]",p:4000},{c:"レンズ",n:"Canon 24-105mm F4 Ⅰ型 [EF]",p:2500},{c:"レンズ",n:"Canon 70-200mm F2.8 Ⅱ型 [EF]",p:4500},{c:"レンズ",n:"SONY FE 16-35mm F2.8 GM [E]",p:5000},{c:"レンズ",n:"SONY FE 24-70mm F2.8 GM [E]",p:5000},{c:"レンズ",n:"SONY FE 70-200mm F2.8 GM Ⅱ [E]",p:5000},{c:"レンズ",n:"SONY FE 70-200mm F2.8 GM [E]",p:5000},{c:"レンズ",n:"SONY FE 90mm F2.8 Macro G [E]",p:3500},{c:"レンズ",n:"SONY FE 24-105mm F4 G [E]",p:4000},{c:"レンズ",n:"SONY FE 24-70mm F4 ZA [E]",p:4000},{c:"レンズ",n:"SLRMagic",p:18000},{c:"レンズ",n:"SLRMagic MicroPrime Cine 15mm T3.5 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 18mm T2.8 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 21mm T1.6 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 25mm T1.5 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 35mm T1.3 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 50mm T1.2 [E]",p:3500},{c:"レンズ",n:"SLRMagic MicroPrime Cine 75mm T1.5 [E]",p:3500},{c:"レンズ",n:"SIRUI 50mm F1.8 Anamorphic 1.33X [E]",p:4000},{c:"レンズ",n:"Panasonic LUMIX G X VARIO 12-35mm F2.8 Ⅱ [M4/3]",p:3000},{c:"レンズ",n:"Panasonic LUMIX G X VARIO 35-100mm F2.8 Ⅱ [M4/3]",p:3000},{c:"レンズアクセサリー",n:"Metabones マウントアダプター E to PL",p:3000},{c:"レンズアクセサリー",n:"Metabones マウントアダプター E to EF",p:3000},{c:"レンズアクセサリー",n:"Metabones マウントアダプター E to EF Speed Booster",p:3500},{c:"レンズアクセサリー",n:"Metabones マウントアダプター E to Leica M",p:3000},{c:"レンズアクセサリー",n:"Metabones マウントアダプター MFT to EF Speed Booster",p:3500},{c:"レンズアクセサリー",n:"Tilta マウントアダプター RF to PL",p:2500},{c:"レンズアクセサリー",n:"Canon マウントアダプター RF to EF Speed Booster",p:3000},{c:"レンズアクセサリー",n:"ARRI FF-4",p:5000},{c:"レンズアクセサリー",n:"ARRI FF-5",p:5000},{c:"レンズアクセサリー",n:"ARRI フラットマーキングディスク (FF-4/FF-5用)",p:100},{c:"レンズアクセサリー",n:"Wooden ZIP FOCUS",p:1000},{c:"レンズアクセサリー",n:"φ15mm ライトウェイトフォローフォーカス",p:2000},{c:"レンズアクセサリー",n:"SmallRig φ15mm ミニフォローフォーカス [F40]",p:1000},{c:"レンズアクセサリー",n:"ARRI WCU-4 30,000",p:30000},{c:"レンズアクセサリー",n:"ARRI SXU-1 15,000",p:15000},{c:"レンズアクセサリー",n:"ARRI SXU-1 コントローラー",p:8000},{c:"レンズアクセサリー",n:"ARRI LANCケーブル (SXU-1用)",p:1000},{c:"レンズアクセサリー",n:"ARRI AMC-1/Cforce plus モーター SET 10,000",p:10000},{c:"レンズアクセサリー",n:"ARRI AMC-1/Cforce mini モーター SET 10,000",p:10000},{c:"レンズアクセサリー",n:"ARRI Cforce plus モーター [SET付属]",p:0},{c:"レンズアクセサリー",n:"ARRI Cforce plus モーター",p:5000},{c:"レンズアクセサリー",n:"ARRI Cforce mini モーター [SET付属]",p:0},{c:"レンズアクセサリー",n:"ARRI Cforce mini モーター",p:4000},{c:"レンズアクセサリー",n:"ARRI マクロギア ※Cforce plus 用",p:500},{c:"レンズアクセサリー",n:"ARRI マクロギア ※Cforce mini 用",p:500},{c:"レンズアクセサリー",n:"TILTA マクロギア ※Nucleus-M用",p:500},{c:"レンズアクセサリー",n:"ARRI フォーカスリング (WCU-4/SXU-1用)",p:100},{c:"レンズアクセサリー",n:"ARRI マーキングディスク (SXU-1/WCU-4用)",p:500},{c:"レンズアクセサリー",n:"TILTA Nucleus-M [1モーター]",p:5000},{c:"レンズアクセサリー",n:"TILTA Nucleus-M Ⅱ [2モーター] 11,000",p:11000},{c:"レンズアクセサリー",n:"TILTA Nucleus-Nano Ⅱ",p:3000},{c:"レンズアクセサリー",n:"TILTA レンズギア",p:500},{c:"レンズアクセサリー",n:"TILTA モーターブラケット",p:500},{c:"レンズアクセサリー",n:"TILTA マーキングディスク (Nucleus-M用)",p:100},{c:"レンズアクセサリー",n:"TILTA バッテリーチャージャー (Nucleus用)",p:0},{c:"レンズアクセサリー",n:"TILTA Run/Stopケーブル (Nucleus-M用)",p:1000},{c:"レンズアクセサリー",n:"TILTA リチウムイオンバッテリー 2本 SET (Nucleus用)",p:500},{c:"レンズアクセサリー",n:"ARRI φ19mm レンズサポート [LS-9]",p:1000},{c:"レンズアクセサリー",n:"Wooden φ15mm レンズサポート",p:1000},{c:"レンズアクセサリー",n:"SmallRig φ15mm レンズサポート",p:500},{c:"レンズアクセサリー",n:"RedrockMicro φ15mm レンズサポート",p:500},{c:"レンズアクセサリー",n:"Wooden",p:1200},{c:"マットボックス・フィルター",n:"ARRI LMB 4×5 プロセット",p:8000},{c:"マットボックス・フィルター",n:"ARRI LMB 4×5 3ステージ クランプオンセット",p:5000},{c:"マットボックス・フィルター",n:"ARRI ハードマット SET",p:500},{c:"マットボックス・フィルター",n:"ARRI ハードマット SET ※LMB発注時",p:0},{c:"マットボックス・フィルター",n:"ARRI ハードマット SET (Anamorphic用)",p:500},{c:"マットボックス・フィルター",n:"ARRI アンチリフレクションフレーム (LMB用)",p:1000},{c:"マットボックス・フィルター",n:"ARRI サイドフラッグ R/L (LMB用)",p:3000},{c:"マットボックス・フィルター",n:"ARRI Extra Rotatable Filter Stage (LMB 4×5用)",p:9000},{c:"マットボックス・フィルター",n:"ARRI Anti-Reflection Frame 4X5.65 (LMB 4x5用)",p:4500},{c:"マットボックス・フィルター",n:"ARRI Diopter Stage 138mm (LMB 4x5用)",p:8000},{c:"マットボックス・フィルター",n:"ARRI Tilt and Flex Adapter (LMB 4x5用)",p:3000},{c:"マットボックス・フィルター",n:"ARRI Swing Away Tilt Module (LMB 4x5用) 10,000",p:10000},{c:"マットボックス・フィルター",n:"ARRI ディオプターステージ φ138mm (LMB用)",p:2000},{c:"マットボックス・フィルター",n:"SmallRig ライトウェイト マットボックス",p:2500},{c:"マットボックス・フィルター",n:"SmallRig マットボックス ミニ",p:2000},{c:"マットボックス・フィルター",n:"SmallRig 追加フィルタートレイ (マットボックス ミニ用)",p:0},{c:"マットボックス・フィルター",n:"Wooden ZIP BOX",p:1000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ブラックサテン SET [1/8-3]",p:7000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ブラックサテン SET [1/8-2]",p:6000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ブラックサテン SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"Schneider",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 グリマーグラス SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ブロンズグリマー SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 パールセント SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ブラックプロミスト SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 ローコントラスト SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 スモーク SET [1/8-1]",p:5000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 クリア プレミアム",p:1200},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 クリア",p:1000},{c:"マットボックス・フィルター",n:"ARRI 4×5.65 VANTAGE Pola",p:7000},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 CC5C",p:1500},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 CC10C",p:1500},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 CC20C",p:1500},{c:"マットボックス・フィルター",n:"TIFFEN 4×5.65 CC30C",p:1500},{c:"マットボックス・フィルター",n:"Schneider φ4 1/2 プロクサー SET [1/2-3]",p:6000},{c:"マットボックス・フィルター",n:"Schneider φ4 1/2 プロクサーホルダー 114-114mm",p:1000},{c:"マットボックス・フィルター",n:"Schneider φ4 1/2 プロクサーホルダー 114-110mm",p:1000},{c:"マットボックス・フィルター",n:"Schneider φ4 1/2 プロクサーホルダー 114-95mm",p:1000},{c:"マットボックス・フィルター",n:"Leitz φ114mm MACROLUX SET [0.5-2]",p:15000},{c:"マットボックス・フィルター",n:"Kenko φ82mm ND SET [2,4,8]",p:3000},{c:"マットボックス・フィルター",n:"Kenko φ82mm ND [16]",p:1000},{c:"マットボックス・フィルター",n:"Kenko φ82mm ND [32]",p:1000},{c:"マットボックス・フィルター",n:"Kenko φ82mm バリアブルND",p:3000},{c:"マットボックス・フィルター",n:"Kenko φ82mm バリアブルND XⅡ",p:3000},{c:"マットボックス・フィルター",n:"Kenko φ82mm バリアブルND lnitial",p:3000},{c:"マットボックス・フィルター",n:"TIFFEN φ82mm グリマーグラス SET [1/8-1/2]",p:3000},{c:"マットボックス・フィルター",n:"TIFFEN φ82mm ブラックプロミスト SET [1/8-1]",p:2700},{c:"マットボックス・フィルター",n:"Kenko φ82mm ローコントラスト [No.1]",p:500},{c:"マットボックス・フィルター",n:"Kenko φ82mm PL (サーキュラー)",p:1000},{c:"マットボックス・フィルター",n:"Kenko φ82mm クローズアップ SET [No.1-4]",p:1500},{c:"マットボックス・フィルター",n:"Kenko φ82mm 保護フィルター",p:500},{c:"マットボックス・フィルター",n:"Kenko φ77mm バリアブルND XⅡ",p:3000},{c:"マットボックス・フィルター",n:"LENSBABY",p:3000},{c:"マットボックス・フィルター",n:"Kenko ステップアップリング [40.5-49mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [46-49mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [46-52mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [46-55mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [62-77mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [67-77mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [72-77mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [46-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [49-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [52-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [55-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [58-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [62-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [67-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [72-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [77-82mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [77-95mm]",p:200},{c:"マットボックス・フィルター",n:"Kenko [82-95mm]",p:200},{c:"マットボックス・フィルター",n:"- φ82mm レンズキャップ",p:0},{c:"マットボックス・フィルター",n:"アダプターリング [82-95mm]",p:1000},{c:"マットボックス・フィルター",n:"SmallRig アダプターリング [95-114mm]",p:500},{c:"マットボックス・フィルター",n:"Kenko ステップダウンリング [82-77mm]",p:200},{c:"マットボックス・フィルター",n:"MARUMI ステップダウンリング [86-82mm]",p:500},{c:"三脚・雲台",n:"O'Connor 2560 HEAD",p:16000},{c:"三脚・雲台",n:"Sachtler VIDEO 25 HEAD",p:12000},{c:"三脚・雲台",n:"Sachtler Studio 9+9 HEAD",p:15000},{c:"三脚・雲台",n:"Sachtler ミッチェルベースアダプター (Studio 9+9)",p:1500},{c:"三脚・雲台",n:"Ronford Heavy Duty [Big & Baby]",p:6000},{c:"三脚・雲台",n:"Ronford Medium Duty [Big & Baby]",p:6000},{c:"三脚・雲台",n:"Sachtler VIDEO 20",p:8000},{c:"三脚・雲台",n:"Sachtler VIDEO 20 HEADのみ",p:4000},{c:"三脚・雲台",n:"Sachtler VIDEO 18",p:8000},{c:"三脚・雲台",n:"Sachtler VIDEO 18 HEADのみ",p:4000},{c:"三脚・雲台",n:"Sachtler φ100mm [ベビー]",p:3000},{c:"三脚・雲台",n:"SHOTOKU TT-66 [空脚]",p:2000},{c:"三脚・雲台",n:"SHOTOKU TT-66 S [空脚]",p:2000},{c:"三脚・雲台",n:"Manfrotto 509 HD (HEADのみ)",p:2500},{c:"三脚・雲台",n:"Manfrotto 509 HD (Sachtler脚付)",p:5000},{c:"三脚・雲台",n:"GITZO φ100mm 5型変換アダプター (ハーフボール)",p:500},{c:"三脚・雲台",n:"Sachtler AKTIV 8 Flowtech 75 GS/MS",p:5000},{c:"三脚・雲台",n:"Sachtler FSB 8",p:5000},{c:"三脚・雲台",n:"Sachtler FSB 8 HEADのみ",p:2500},{c:"三脚・雲台",n:"Sachtler FSB 6",p:4000},{c:"三脚・雲台",n:"Sachtler FSB 6 HEADのみ",p:2000},{c:"三脚・雲台",n:"Libec 小型カメラ用三脚 [TH-Z]",p:2000},{c:"三脚・雲台",n:"Libec 小型カメラ用三脚 [RH35D]",p:3000},{c:"三脚・雲台",n:"GITZO ベビー [G1340BMK2] [空脚] φ75mm",p:2000},{c:"三脚・雲台",n:"GITZO φ75mm 5型変換アダプター (ハーフボール)",p:500},{c:"三脚・雲台",n:"Wooden タッチ & ゴー システム φ150mm [120mm]",p:1000},{c:"三脚・雲台",n:"Wooden タッチ & ゴー システム φ100mm [80mm]",p:1000},{c:"三脚・雲台",n:"Sachtler ワンタッチプレート φ150mm [120mm]",p:500},{c:"三脚・雲台",n:"Sachtler ワンタッチプレート φ100mm [80mm]",p:500},{c:"三脚・雲台",n:"Sachtler ワンタッチプレート φ75mm (FSB用)",p:500},{c:"三脚・雲台",n:"TFプレート φ100mm",p:1000},{c:"三脚・雲台",n:"TFプレート φ75mm",p:1000},{c:"三脚・雲台",n:"TANGO スイングヘッド MKⅡ",p:9000},{c:"三脚・雲台",n:"Cardellini トライハット φ150mm",p:4000},{c:"三脚・雲台",n:"Ronford ハイハット φ150mm",p:1500},{c:"三脚・雲台",n:"Ronford ハイハット φ100mm",p:1000},{c:"三脚・雲台",n:"GITZO ハイハット",p:3000},{c:"三脚・雲台",n:"- ハイハット [フラットベース]",p:1500},{c:"三脚・雲台",n:"Ronford HEAD TO FOBA φ150mm",p:1000},{c:"三脚・雲台",n:"Cinekinetic シネサドル",p:1000},{c:"三脚・雲台",n:"Ronford ローリングスパイダー",p:3000},{c:"三脚・雲台",n:"Libec キャスタードリー [DL-5RB]",p:1200},{c:"三脚・雲台",n:"Libec 自立式一脚 [HFMP AP KIT]",p:2000},{c:"三脚・雲台",n:"Libec 自立式一脚 [TH-M]",p:2000},{c:"三脚・雲台",n:"Manfrotto 一脚 アルミ [558B]",p:1000},{c:"三脚・雲台",n:"TTH 張り出し板 80cm",p:2000},{c:"三脚・雲台",n:"ライトウェイト L盤 [バリアブル]",p:3000},{c:"三脚・雲台",n:"Wooden 90°L盤 Lサイズ [Vertical Camera Bracket]",p:2000},{c:"三脚・雲台",n:"Wooden 90°L盤 Mサイズ [Vertical Camera Bracket]",p:1600},{c:"三脚・雲台",n:"- ミニ90°L盤 [[Vertical Camera Bracket]",p:800},{c:"三脚・雲台",n:"Manfrotto ビデオ雲台 フラットベース [MVH 502 AH]",p:1000},{c:"三脚・雲台",n:"Manfrotto ビデオ雲台 [504X] フルード",p:3000},{c:"三脚・雲台",n:"Manfrotto レベリングベース [338]",p:1000},{c:"三脚・雲台",n:"Manfrotto ボールカメラレベラー [438]",p:1000},{c:"三脚・雲台",n:"GITZO アルミ三脚 3段",p:3000},{c:"三脚・雲台",n:"GITZO アングルサポート(俯瞰アーム) [100cm]",p:3300},{c:"三脚・雲台",n:"Manfrotto ギアヘッド 400",p:1500},{c:"三脚・雲台",n:"Manfrotto ギアヘッド 405",p:1500},{c:"三脚・雲台",n:"Manfrotto シュー付き自由雲台 [MH492LCD-BH]",p:500},{c:"三脚・雲台",n:"Manfrotto マイクロボール雲台 [492]",p:500},{c:"三脚・雲台",n:"Manfrotto 自由雲台 [MH494]",p:1000},{c:"三脚・雲台",n:"Manfrotto 自由雲台 [MH496]",p:1000},{c:"三脚・雲台",n:"Velbon 自由雲台",p:500},{c:"三脚・雲台",n:"Manfrotto ミニ三脚 PIXI EVO [MTPIXIEVO-BK]",p:500},{c:"三脚・雲台",n:"Manfrotto ミニ三脚 PIXI [MTPIXI-B]",p:500},{c:"三脚・雲台",n:"Velbon ミニ三脚 ウルトラ 353 mini",p:1000},{c:"三脚・雲台",n:"Velbon ミニ三脚 ウルトラ 453 mini",p:1000},{c:"特機",n:"GFM GF-Tele JIB 25,000",p:25000},{c:"特機",n:"EUROGRIP ウルトラクレーン [カマ回転] 20,000",p:20000},{c:"特機",n:"Libec ジブアーム (JB30) [三脚/ドリー付属]",p:8000},{c:"特機",n:"AZGrip",p:8000},{c:"特機",n:"AZGrip ダナドリー ※レール無し",p:6000},{c:"特機",n:"AZGrip ライザー (ダナドリー用)",p:1000},{c:"特機",n:"Matthews キャスター 3個 SET (スライダースタンド用)",p:1500},{c:"特機",n:"Matthews キャスター 6個 SET (スライダースタンド用)",p:3000},{c:"特機",n:"Matthews スライダースタンド",p:1000},{c:"特機",n:"- 単管 2.5m 2本 SET",p:500},{c:"特機",n:"- 単管 2.5m 2本 SET ※ダナドリー発注時",p:0},{c:"特機",n:"- 単管 1.8m 2本 SET",p:500},{c:"特機",n:"- 単管 1.8m 2本 SET ※ダナドリー発注時",p:0},{c:"特機",n:"- 単管 1.2m 2本 SET",p:500},{c:"特機",n:"- 単管 1.2m 2本 SET ※ダナドリー発注時",p:0},{c:"特機",n:"Libec ALLEX スライダーKIT 120cm",p:4000},{c:"特機",n:"Libec ALLEX スライダーKIT 80cm",p:3000},{c:"特機",n:"Matthews HD DCスライダー 20,000",p:20000},{c:"特機",n:"CINEMAX CMX1000 ターンテーブル",p:5000},{c:"特機",n:"EasyRig Vario5 スタビール 12,000",p:12000},{c:"特機",n:"EasyRig MINIMAX スタビールライト",p:7000},{c:"特機",n:"Hasegawa アルミ足場台",p:800},{c:"特機",n:"Oxtrump CAMSTEP 120 イントレ",p:6000},{c:"特機",n:"KUPO アップルボックス SET",p:1000},{c:"特機",n:"Matthews アップルボックス FULL",p:300},{c:"特機",n:"METALTOYS 箱馬",p:500},{c:"特機",n:"NKL 便利箱",p:1000},{c:"特機",n:"NKL パッキン・クサビ ボックス",p:1000},{c:"特機",n:"- レベラー(水準器) 90cm",p:1000},{c:"特機",n:"DJI Ronin RS3 Pro 12,000",p:12000},{c:"特機",n:"DJI Ronin RS2 10,000",p:10000},{c:"特機",n:"DJI Ronin RS2 バッテリーグリップ [BG30]",p:2000},{c:"特機",n:"TILTA パワーサプライベースプレート (RS2用)",p:1500},{c:"特機",n:"DJI R ロール軸カウンターウェイト SET (RS2用)",p:1000},{c:"特機",n:"TILTA サイドアームカウンターウェイト (RS2用)",p:500},{c:"特機",n:"SmallRig",p:500},{c:"特機",n:"TILTA Vマウントプレート (RS2用)",p:1500},{c:"特機",n:"TILTA MINI Vマウントプレート",p:500},{c:"特機",n:"SmallRig ロングスライドベース (RS2用)",p:1000},{c:"特機",n:"DJI 拡張ベースキット (RS2用)",p:4000},{c:"特機",n:"SmallRig カウンターウェイト (RS2用)",p:500},{c:"特機",n:"SmallRig カウンターウェイト (Ronin-S用)",p:500},{c:"特機",n:"TILTA アドバンストリンググリップ (RS2用)",p:7000},{c:"特機",n:"DJI",p:1500},{c:"特機",n:"DJI RAVEN EYE (RS2/RS3用)",p:1000},{c:"特機",n:"DJI 垂直(L字)カメラマウント (RS2/RS3用)",p:1000},{c:"特機",n:"DJI OSMO MOBILE 3",p:1000},{c:"特機",n:"- パンチ [ブラック]",p:500},{c:"特機",n:"- パンチ [グレー]",p:500},{c:"モニター・トランスミッター",n:"SONY PVM-A250 12,000",p:12000},{c:"モニター・トランスミッター",n:"SONY PVM-A170",p:8000},{c:"モニター・トランスミッター",n:"TCI PVM-A170用 モニターフード",p:1000},{c:"モニター・トランスミッター",n:"base PVM-A250用 モニターフード (プラダン)",p:0},{c:"モニター・トランスミッター",n:"base PVM-A170用 モニターフード (プラダン)",p:0},{c:"モニター・トランスミッター",n:"SONY LMD-A170",p:7000},{c:"モニター・トランスミッター",n:"SONY LMD-941W",p:5000},{c:"モニター・トランスミッター",n:"Panasonic BT-LH 1850",p:3000},{c:"モニター・トランスミッター",n:"SmallHD Cine 24 19,000",p:19000},{c:"モニター・トランスミッター",n:"SmallHD Cine 18 17,000",p:17000},{c:"モニター・トランスミッター",n:"SmallHD Cine 13 (フード付き) 11,000",p:11000},{c:"モニター・トランスミッター",n:"SmallHD 703 Ultra Bright 10,000",p:10000},{c:"モニター・トランスミッター",n:"SmallHD 503 Ultra Bright",p:8000},{c:"モニター・トランスミッター",n:"SmallHD 702 Touch BOLT 6 LT 750 RX 12,000",p:12000},{c:"モニター・トランスミッター",n:"SmallHD 703 BOLT 17,000",p:17000},{c:"モニター・トランスミッター",n:"SmallHD FOCUS BOLT 500 TX",p:8000},{c:"モニター・トランスミッター",n:"SmallHD FOCUS BOLT 500 RX",p:9000},{c:"モニター・トランスミッター",n:"SmallHD FOCUS BOLT 500 TX/500 RX 15,000",p:15000},{c:"モニター・トランスミッター",n:"TVLogic F-7H",p:5000},{c:"モニター・トランスミッター",n:"TVLogic F-5A",p:4000},{c:"モニター・トランスミッター",n:"TVLogic VFM-058W",p:4000},{c:"モニター・トランスミッター",n:"Teradek BOLT 6 LT 750 [送信機1/受信機2] 23,000",p:23000},{c:"モニター・トランスミッター",n:"Teradek BOLT 1000 XT [送信機1/受信機2] 25,000",p:25000},{c:"モニター・トランスミッター",n:"Teradek BOLT 500 XT [送信機1/受信機2] 20,000",p:20000},{c:"モニター・トランスミッター",n:"Teradek BOLT SIDEKICK XT",p:7000},{c:"モニター・トランスミッター",n:"Teradek Antenna Array",p:3000},{c:"モニター・トランスミッター",n:"Teradek Lバッテリーアダプター (BOLT用)",p:500},{c:"モニター・トランスミッター",n:"Teradek LP-E6バッテリーアダプター (BOLT用)",p:500},{c:"モニター・トランスミッター",n:"DJI トランスミッション モニター付 (Vマウント仕様) 14,000",p:14000},{c:"モニター・トランスミッター",n:"ハンドグリップ (DJIモニター用) [TGA-MSH]",p:1000},{c:"モニター・トランスミッター",n:"DJI トランスミッション TX",p:6000},{c:"モニター・トランスミッター",n:"DJI トランスミッション RX",p:6000},{c:"モニター・トランスミッター",n:"Hollyland MARS 400S Pro",p:4000},{c:"モニター・トランスミッター",n:"IDX CAM~WAVE [CW-1dx]",p:7000},{c:"モニター・トランスミッター",n:"Matthews モニタースタンド & 17インチモニターマウント",p:3500},{c:"モニター・トランスミッター",n:"Impact モニタースタンド & 17インチモニターマウント",p:3000},{c:"モニター・トランスミッター",n:"17インチモニターマウント[TF-VESA PLATE]",p:2000},{c:"モニター・トランスミッター",n:"UPGRADE VESAアーム (90°横回転)",p:2000},{c:"モニター・トランスミッター",n:"SmallRig チルトモニターマウント [2174B]",p:500},{c:"モニター・トランスミッター",n:"Matthews モニタースタンド",p:1500},{c:"モニター・トランスミッター",n:"Matthews キャスター (スタンド用) 3個 SET",p:1000},{c:"モニター・トランスミッター",n:"Impact モニタースタンド (雲台付)",p:1500},{c:"モニター・トランスミッター",n:"Velbon モニタースタンド(小型)",p:1000},{c:"モニター・トランスミッター",n:"Velbon スーパーマグプレート Ⅱ",p:1000},{c:"モニター・トランスミッター",n:"SLIK プレート Ⅱ",p:500},{c:"モニター・トランスミッター",n:"GITZO マグプレート [G1539]",p:1000},{c:"モニター・トランスミッター",n:"K&M 19793 タブレットホルダー",p:1000},{c:"モニター・トランスミッター",n:"BNC BNCケーブル ショート",p:100},{c:"モニター・トランスミッター",n:"BNC BNCケーブル 10m",p:300},{c:"モニター・トランスミッター",n:"BNC BNCケーブル 20m",p:600},{c:"モニター・トランスミッター",n:"BNC BNCケーブル 30m",p:900},{c:"モニター・トランスミッター",n:"BNC BNCケーブル 50m",p:1500},{c:"モニター・トランスミッター",n:"BNC JJ",p:0},{c:"モニター・トランスミッター",n:"BNC JJ (L字)",p:0},{c:"システム機器",n:"Atomos Shogun Inferno",p:10000},{c:"システム機器",n:"Blackmagic Video Assist 7インチ 12G HDR (SD64GB付)",p:5000},{c:"システム機器",n:"Blackmagic ATEM Mini Pro ISO",p:6000},{c:"システム機器",n:"Blackmagic ATEM Mini Pro",p:5000},{c:"システム機器",n:"Blackmagic ATEM Mini",p:2500},{c:"システム機器",n:"Decimator DMON-QUAD",p:5000},{c:"システム機器",n:"Blackmagic Mini Converter SDI Distribution",p:2000},{c:"システム機器",n:"Blackmagic Micro Converter BiDirectional SDI/HDMI 12G",p:1500},{c:"システム機器",n:"Blackmagic Micro Converter BiDirectional SDI/HDMI",p:1000},{c:"システム機器",n:"Blackmagic Micro Converter HDMI to SDI",p:500},{c:"システム機器",n:"Ultra Sync one",p:3000},{c:"システム機器",n:"Tentacle テンタクルス(Tentacle) SYNC E",p:3000},{c:"システム機器",n:"AJA U-TAP HDMI",p:3000},{c:"システム機器",n:"AJA U-TAP SDI",p:3000},{c:"システム機器",n:"AstroAI HDMI スプリッター/分配器 [1入力4出力]",p:1000},{c:"システム機器",n:"AstroAI HDMI スプリッター/分配器 [1入力2出力]",p:500},{c:"システム機器",n:"- HDMIケーブル 10m",p:1000},{c:"システム機器",n:"- HDMIケーブル 15m",p:1500},{c:"システム機器",n:"- HDMIケーブル 30m",p:2000},{c:"システム機器",n:"- HDMI－マイクロHDMI カールケーブル 0.5m",p:500},{c:"システム機器",n:"- HDMI－マイクロHDMI カールケーブル 1m",p:500},{c:"システム機器",n:"- HDMI－ディスプレイポートケーブル",p:500},{c:"システム機器",n:"- ミニHDMI－マイクロHDMIケーブル 1m",p:500},{c:"システム機器",n:"- マイクロHDMI－マイクロHDMIケーブル 1m",p:500},{c:"システム機器",n:"- HDMI 延長コネクター (JJ)",p:100},{c:"システム機器",n:"- HDMI 延長コネクター (JJ) (L字)",p:100},{c:"システム機器",n:"- HDMI－ミニHDMI 変換コネクター",p:100},{c:"システム機器",n:"- HDMI－マイクロHDMI 変換コネクター",p:100},{c:"システム機器",n:"- HDMI－ライトニング 変換アダプター",p:100},{c:"システム機器",n:"- HDMI L字アダプター",p:100},{c:"システム機器",n:"- HDMI(メス)－ミニHDMI 変換ケーブル",p:200},{c:"システム機器",n:"- HDMI(メス)－マイクロHDMI 変換ケーブル",p:200},{c:"システム機器",n:"- HDMI(メス)－ミニHDMI T字変換",p:300},{c:"システム機器",n:"- HDMI(メス)－マイクロHDMI T字変換",p:300},{c:"システム機器",n:"- USB-Aケーブル",p:300},{c:"システム機器",n:"- USB-AーUSB-Bケーブル",p:300},{c:"システム機器",n:"- USB-AーUSB-Cケーブル 1m",p:300},{c:"システム機器",n:"- USB-A－ミニUSB-Bケーブル",p:300},{c:"システム機器",n:"- USB-A－マイクロUSB-Bケーブル",p:300},{c:"システム機器",n:"- USB-A 3.1 延長ケーブル 3m",p:500},{c:"システム機器",n:"- USB-Cケーブル 1m, 2m, 3m",p:500},{c:"システム機器",n:"- USB-Cケーブル 6m",p:1000},{c:"システム機器",n:"- USB-C－ディスプレイポートケーブル",p:500},{c:"システム機器",n:"- USB-C 延長ケーブル 3m",p:500},{c:"システム機器",n:"- USB-C 延長ケーブル 5m",p:1000},{c:"システム機器",n:"Tunewear",p:700},{c:"システム機器",n:"SANWA マルチ変換アダプター(ハブ) [AD-ALCMHD01]",p:500},{c:"システム機器",n:"- マルチ変換アダプター(ハブ)",p:300},{c:"システム機器",n:"Apple iPhone 8 Plus",p:3000},{c:"システム機器",n:"- スマホホルダー",p:300},{c:"その他",n:"TVLogic IS-mini 4K [IS-4]",p:12000},{c:"その他",n:"TVLogic IS-mini X [IS-11]",p:5000},{c:"その他",n:"Blackmagic Ultra Studio 4K",p:5000},{c:"その他",n:"Blackmagic Ultra Studio HD Mini",p:3000},{c:"その他",n:"Blackmagic DaVinci Resolve Mini Panel",p:15000},{c:"その他",n:"Blackmagic DaVinci Resolve 使用ライセンス ※1日",p:1500},{c:"その他",n:"Blackmagic davinci dongle",p:3000},{c:"その他",n:"Apple iMac Pro",p:20000},{c:"その他",n:"Apple MacBook Pro (15インチ)",p:12000},{c:"その他",n:"Apple MacBook Pro (16インチ) [M1 Max]",p:12000},{c:"その他",n:"Apple Mac Pro [シリンダ型] 8core",p:25000},{c:"その他",n:"Apple iPad",p:2000},{c:"その他",n:"Apple Thunderbolt－FireWireアダプター",p:300},{c:"その他",n:"Apple",p:500},{c:"その他",n:"EIZO ColorEdge CG318",p:15000},{c:"その他",n:"EIZO ColorEdge CG279X",p:11000},{c:"その他",n:"EIZO ColorEdge CG248",p:10000},{c:"その他",n:"Wacom ペンタブ Intuos Pro Sサイズ",p:2000},{c:"バッテリー・電源",n:"bebob V290RM CINE",p:2000},{c:"バッテリー・電源",n:"IDX CUE-D300",p:2000},{c:"バッテリー・電源",n:"IDX Duo-C198",p:1800},{c:"バッテリー・電源",n:"IDX Duo-C198 P",p:1800},{c:"バッテリー・電源",n:"IDX Duo-C150",p:1500},{c:"バッテリー・電源",n:"IDX Duo-C98",p:1000},{c:"バッテリー・電源",n:"IDX Imicro-150",p:1500},{c:"バッテリー・電源",n:"IDX Imicro-98",p:1000},{c:"バッテリー・電源",n:"IDX VL-4Si (4連チャージャー)",p:2000},{c:"バッテリー・電源",n:"IDX VL-2000S (2連チャージャー)",p:1500},{c:"バッテリー・電源",n:"IDX VL-DT1 (D-tapチャージャー)",p:1000},{c:"バッテリー・電源",n:"IDX EB-2 [24V] (3pin)",p:1000},{c:"バッテリー・電源",n:"IDX EB-2 [12V] (4pin)",p:1000},{c:"バッテリー・電源",n:"IDX EB-4 [24V] (3pin)",p:1000},{c:"バッテリー・電源",n:"IDX EB-4 [12V] (4pin)",p:1000},{c:"バッテリー・電源",n:"- D-TAP to DCプラグ",p:500},{c:"バッテリー・電源",n:"- D-TAP to AC電源",p:500},{c:"バッテリー・電源",n:"- D-TAP to XLR 3pin",p:500},{c:"バッテリー・電源",n:"- D-TAP ４分配ケーブル",p:500},{c:"バッテリー・電源",n:"- D-TAP 延長ケーブル",p:500},{c:"バッテリー・電源",n:"IDX X-TAP to D-TAP(メス)",p:500},{c:"バッテリー・電源",n:"NEP DCカプラー (SL-F50バッテリー用)",p:500},{c:"バッテリー・電源",n:"NEP DCカプラー (LP-E6バッテリー用)",p:500},{c:"バッテリー・電源",n:"NEP DCカプラー (NP-FZ100バッテリー用)",p:500},{c:"バッテリー・電源",n:"NEP DCカプラー (Lバッテリー用)",p:500},{c:"バッテリー・電源",n:"NEP ACカプラー (LP-E6バッテリー用)",p:500},{c:"バッテリー・電源",n:"NEP ACカプラー (NP-FZ100バッテリー用)",p:500},{c:"バッテリー・電源",n:"PRO-X XP-12-S [DC-DCアップコンバーター]",p:500},{c:"バッテリー・電源",n:"IDX Lバッテリー [SL-F30]",p:500},{c:"バッテリー・電源",n:"IDX Lバッテリー [SL-F50]",p:750},{c:"バッテリー・電源",n:"ATOMOS Lバッテリー [ATOMBAT001]",p:300},{c:"バッテリー・電源",n:"ATOMOS Lバッテリー [ATOMBAT003]",p:500},{c:"バッテリー・電源",n:"Canon バッテリー [LP-E6N]",p:500},{c:"バッテリー・電源",n:"SONY バッテリー [NP-FZ100]",p:500},{c:"バッテリー・電源",n:"SONY バッテリー [NP-FW50]",p:500},{c:"バッテリー・電源",n:"Canon バッテリーチャージャー [LC-E6] (LP-E6用)",p:500},{c:"バッテリー・電源",n:"SONY バッテリーチャージャー (NP-FZ100用)",p:500},{c:"バッテリー・電源",n:"SONY",p:2000},{c:"バッテリー・電源",n:"IDX X-Tap充電器 [LC-XT1]",p:500},{c:"バッテリー・電源",n:"IDX",p:1000},{c:"バッテリー・電源",n:"Hahnel 2ch同時チャージャー [Pro Cube 2] (LP-E6N用)",p:1000},{c:"バッテリー・電源",n:"Hahnel 2ch同時チャージャー [Pro Cube 2] (NP-FZ100用)",p:1000},{c:"バッテリー・電源",n:"Vマウントプレート φ15mm ロッドコネクター付き",p:1000},{c:"バッテリー・電源",n:"suaoki ポータブル電源 [G1200]",p:4000},{c:"バッテリー・電源",n:"JVC ポータブル電源 [BN-RB62-C]",p:3000},{c:"バッテリー・電源",n:"Cannon DC24V XLR 3pin パワーケーブル 5m",p:500},{c:"バッテリー・電源",n:"Cannon DC24V XLR 3pin パワーケーブル 10m",p:500},{c:"バッテリー・電源",n:"Wooden キャノン 4pin-RED DCケーブル 3m",p:1000},{c:"バッテリー・電源",n:"- パワーケーブル 3pin－4pin 変換",p:100},{c:"バッテリー・電源",n:"IDX DC12V XLR 4pin パワーケーブル 5m",p:500},{c:"バッテリー・電源",n:"SUNSTAR パワーインバーターGLX",p:3500},{c:"バッテリー・電源",n:"- ACケーブル 連タップ",p:0},{c:"バッテリー・電源",n:"- ACケーブル 10m",p:300},{c:"バッテリー・電源",n:"- ACケーブル 20m",p:600},{c:"バッテリー・電源",n:"- ACケーブル 30m",p:800},{c:"バッテリー・電源",n:"- ACドラム 延長ケーブル 30m",p:1000},{c:"バッテリー・電源",n:"Anker ACアダプター [USB-A口]",p:300},{c:"オーディオ・コミュニケーション",n:"YAMAHA ミキサー [MG12XU]",p:4000},{c:"オーディオ・コミュニケーション",n:"Sennheiser AVX-MKE 2 (ピンマイク)",p:3000},{c:"オーディオ・コミュニケーション",n:"SONY UWP-D21 (ピンマイク)",p:3000},{c:"オーディオ・コミュニケーション",n:"Sennheiser MKE 600 (ショットガンマイク)",p:2000},{c:"オーディオ・コミュニケーション",n:"Sennheiser MKE 400 (ミニショットガンマイク)",p:1000},{c:"オーディオ・コミュニケーション",n:"SHURE VP83 F (ミニショットガンマイク)",p:2000},{c:"オーディオ・コミュニケーション",n:"AZDEN SGM-250CX (ムービーマイク)",p:2000},{c:"オーディオ・コミュニケーション",n:"SONY XLR-K3M (ECM-1-XM1付)",p:2000},{c:"オーディオ・コミュニケーション",n:"SONY ECM-XM1 (モノラルマイク)",p:1000},{c:"オーディオ・コミュニケーション",n:"Sennheiser MKH-416P [48V]",p:4000},{c:"オーディオ・コミュニケーション",n:"RODE NTG-2(ガンマイク)",p:1500},{c:"オーディオ・コミュニケーション",n:"SHURE SM-58SE",p:1000},{c:"オーディオ・コミュニケーション",n:"ELECOM ヘッドセットマイクロホン [HS-HP21TBK]",p:1000},{c:"オーディオ・コミュニケーション",n:"E-IMAGE",p:1000},{c:"オーディオ・コミュニケーション",n:"audio-techn マイクスタンド",p:1000},{c:"オーディオ・コミュニケーション",n:"- マイクホルダー",p:300},{c:"オーディオ・コミュニケーション",n:"Zoom H6(ハンディーレコーダー) (SD16GB付)",p:3000},{c:"オーディオ・コミュニケーション",n:"Zoom H5(ハンディーレコーダー) (SD16GB付)",p:2000},{c:"オーディオ・コミュニケーション",n:"Zoom",p:4500},{c:"オーディオ・コミュニケーション",n:"Zoom EXH-6",p:1000},{c:"オーディオ・コミュニケーション",n:"Zoom SSH-6(ショットガンマイク)",p:1000},{c:"オーディオ・コミュニケーション",n:"YAMAHA",p:1500},{c:"オーディオ・コミュニケーション",n:"BASSBOX コンパクトスピーカー",p:500},{c:"オーディオ・コミュニケーション",n:"KENWOOD シーバー [TCP-D551] 5台 SET",p:5000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム SET [Solidcom C1-8S]",p:16000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム SET [Solidcom C1-7S]",p:14000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム SET [Solidcom C1-6S]",p:12000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム SET [Solidcom C1-5S]",p:10000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム SET [Solidcom C1-4S]",p:8000},{c:"オーディオ・コミュニケーション",n:"HOLLYLAND ワイヤレスインカム 単機 [Solidcom C1-slave]",p:2000},{c:"オーディオ・コミュニケーション",n:"SONY 有線ヘッドホン [MDR-CD900ST]",p:1000},{c:"オーディオ・コミュニケーション",n:"- 有線イヤホン",p:100},{c:"オーディオ・コミュニケーション",n:"Canare マイクケーブル XLR 3pin 5m (キャノン)",p:300},{c:"オーディオ・コミュニケーション",n:"Canare マイクケーブル XLR 3pin 10m (キャノン)",p:300},{c:"オーディオ・コミュニケーション",n:"Canare マイクケーブル XLR 3pin 20m (キャノン)",p:400},{c:"オーディオ・コミュニケーション",n:"Canare マイクケーブル XLR 3pin 30m (キャノン)",p:600},{c:"オーディオ・コミュニケーション",n:"- ステレオ標準ケーブル 3m",p:100},{c:"オーディオ・コミュニケーション",n:"- ステレオミニケーブル 1.5m",p:100},{c:"オーディオ・コミュニケーション",n:"Canare XLR M-F 音声ケーブル 5m",p:100},{c:"オーディオ・コミュニケーション",n:"Canare XLR M-F 音声ケーブル 10m",p:200},{c:"オーディオ・コミュニケーション",n:"- XLR 3pin - ステレオミニ 変換",p:400},{c:"オーディオ・コミュニケーション",n:"- XLR 3pin - ステレオ標準プラグ 変換",p:400},{c:"オーディオ・コミュニケーション",n:"- XLR 3pi - ステレオミニケーブル",p:400},{c:"オーディオ・コミュニケーション",n:"- XLR(メス) - ミニXLR(オス)ケーブル 3pin",p:100},{c:"オーディオ・コミュニケーション",n:"- XLR [オス-メス] 3pin 延長ケーブル 50cm",p:100},{c:"オーディオ・コミュニケーション",n:"- XLR [オス-オス] 3pin 変換ケーブル 20cm",p:100},{c:"オーディオ・コミュニケーション",n:"- XLR [メス-メス] 3pin 変換ケーブル 20cm",p:100},{c:"オーディオ・コミュニケーション",n:"- XLR [オス-オス] 3pin 変換ダボ",p:100},{c:"オーディオ・コミュニケーション",n:"- XLR [メス-メス] 3pin 変換ダボ",p:100},{c:"オーディオ・コミュニケーション",n:"Blackmagic Audioケーブル (Video Assist用)",p:500},{c:"特機",n:"BackStage マグライナー (トライポッドホルダ実装)",p:3000},{c:"特機",n:"BackStage マグライナー 3段仕様(トライポッドホルダ実装)",p:4000},{c:"特機",n:"BackStage マグライナー ストック",p:2500},{c:"特機",n:"BackStage マグミッチ (トライポッドホルダ実装)",p:3000},{c:"特機",n:"BackStage マグミッチ 3段仕様 (トライポッドホルダ実装)",p:4000},{c:"特機",n:"BackStage",p:3500},{c:"特機",n:"BackStage トライポッドホルダー",p:1000},{c:"特機",n:"Inovativ Voyager 30",p:3000},{c:"特機",n:"BackStage ユーロボールマウント φ150mm",p:1500},{c:"特機",n:"BackStage ユーロボールマウント φ100mm",p:1500},{c:"特機",n:"BackStage ダブテールマウント",p:1000},{c:"特機",n:"HARRISON ディティバッグ (マグバッグ)",p:500},{c:"特機",n:"BackStage PCトレイ (マグライナー用)",p:500},{c:"特機",n:"BackStage PCトレイ (マグミッチ用)",p:500},{c:"特機",n:"BackStage モニターアーム [mag swing arm]",p:1500},{c:"特機",n:"BackStage ケーブルホルダー(J型マグフック)",p:500},{c:"特機",n:"Coleman アウトドアワゴン (赤)",p:1500},{c:"特機",n:"Krane キャリーカート [AMG 750]",p:2500},{c:"特機",n:"花岡車輌 フラットカート [F-CART 2x4]",p:800},{c:"特機",n:"サンワダイレクト キャスター付ツールワゴン 3段 (小)",p:1500},{c:"特機",n:"- 静音台車",p:500},{c:"特機",n:"- カゴ台車",p:3000},{c:"特機",n:"五常 ミニカゴ台車",p:2000},{c:"照明",n:"Fiilex P360 S [スタンド付]",p:5000},{c:"照明",n:"Fiilex P360 Pro Plus [スタンド付]",p:5000},{c:"照明",n:"Fiilex ソフトボックス (P360用)",p:1500},{c:"照明",n:"Fiilex グリッド (P360用)",p:500},{c:"照明",n:"Aputure Light Storm LS 600c Pro 13,000",p:13000},{c:"照明",n:"Aputure Light Storm LS 600X Pro 10,000",p:10000},{c:"照明",n:"Aputure Light Storm LS 600d Pro",p:9000},{c:"照明",n:"Aputure Light Storm LS 300X Bi-Color",p:7000},{c:"照明",n:"Aputure Light Storm C300d Ⅱ",p:5000},{c:"照明",n:"Aputure F10 フレネルレンズ 2X (600シリーズ用)",p:2000},{c:"照明",n:"Aputure フレネルレンズ 2X (300シリーズ用)",p:2000},{c:"照明",n:"Aputure",p:0},{c:"照明",n:"Aputure ランタン ソフトボックス",p:2000},{c:"照明",n:"Aputure ランタン ソフトボックス 90",p:2000},{c:"照明",n:"Aputure ライトドーム 150",p:2500},{c:"照明",n:"Aputure ライトドーム Ⅱ",p:2200},{c:"照明",n:"Aputure ライトドーム ミニ Ⅱ",p:2000},{c:"照明",n:"Aputure バーンドア (600シリーズ用)",p:1000},{c:"照明",n:"Aputure バーンドア (300シリーズ用)",p:1000},{c:"照明",n:"Aputure ロングヘッドケーブル 7.5m (600シリーズ用)",p:1500},{c:"照明",n:"Aputure 延長ヘッドケーブル 3m (300シリーズ用)",p:500},{c:"照明",n:"Aputure Accent B7c",p:1500},{c:"照明",n:"MIRION",p:500},{c:"照明",n:"fotodiox LED丸型パネル C-1500 RSV [スタンド無]",p:6000},{c:"照明",n:"Nanlite Pavo Tube Ⅱ 15X [2本 SET]",p:6000},{c:"照明",n:"Nanlite Pavo Tube Ⅱ 30X [2本 SET]",p:8000},{c:"照明",n:"Manfrotto 変換ダボ (1/4 - 3/8) オスオス (金ダボ)",p:300},{c:"照明",n:"Manfrotto 変換ダボ (1/4 - 3/8) オスメス (金ダボ)",p:300},{c:"照明",n:"- 小ネジ/細ネジ [1/4インチ]",p:300},{c:"照明",n:"- 大ネジ/太ネジ [3/8インチ]",p:300},{c:"照明",n:"SEKONIC カラーメーター [C-800]",p:2000},{c:"照明",n:"BOSCH 角度計",p:2000},{c:"照明",n:"Lastolite ハロコンパクトディフューザー [82cm]",p:500},{c:"照明",n:"- カポック [90×90cm (3×3)] [白黒]",p:500},{c:"照明",n:"- カポック [90×180cm (3×6)] [白黒]",p:500},{c:"照明",n:"合成用グリーンパネル [90×180cm (3×6)]",p:500},{c:"照明",n:"- グリーンパンチ",p:500},{c:"その他",n:"Avenger センチュリースタンド 40インチ",p:1000},{c:"その他",n:"Matthews センチュリースタンド 40インチ",p:1000},{c:"その他",n:"Avenger センチュリースタンド 20インチ",p:1000},{c:"その他",n:"Matthews センチュリースタンド 20インチ Sアーム付",p:1000},{c:"その他",n:"Avenger グリップヘッド (おにぎり/げんこつ/だるま)",p:500},{c:"その他",n:"Matthews グリップヘッド (おにぎり/げんこつ/だるま)",p:500},{c:"その他",n:"Avenger ロングアーム",p:500},{c:"その他",n:"Matthews ショートアーム",p:500},{c:"その他",n:"Avenger グリップヘッド & アーム",p:500},{c:"その他",n:"Matthews グリップヘッド & アーム",p:500},{c:"その他",n:"Matthews グリップヘッド & ショートアーム",p:500},{c:"その他",n:"RDS 1K ロースタンド",p:500},{c:"その他",n:"RDS グリーンスタンド",p:400},{c:"その他",n:"Manfrotto ランカースタンド 1005BAC",p:500},{c:"その他",n:"- 保護用ボール(テニスボール) 30個 SET",p:500},{c:"その他",n:"Matthews エンドジョーズ",p:500},{c:"その他",n:"Manfrotto クロスバー [2m] 2本 SET",p:1200},{c:"その他",n:"Manfrotto クロスバー [1.5m] 2本 SET",p:1200},{c:"その他",n:"Manfrotto オートポール [2.1-3.7m] [032B]",p:1100},{c:"その他",n:"Manfrotto 延長ポール [1.5m] (オートポール用) [034B]",p:500},{c:"その他",n:"- ウェイト [8kg]",p:500},{c:"その他",n:"Manfrotto",p:600},{c:"その他",n:"Avenger カポックホルダー",p:500},{c:"その他",n:"Matthews 黒フラッグ [30×45cm]",p:600},{c:"その他",n:"Avenger 黒フラッグ [30×45cm]",p:500},{c:"その他",n:"Matthews 黒フラッグ [45×60cm]",p:600},{c:"その他",n:"Avenger 黒フラッグ [45×60cm]",p:600},{c:"その他",n:"黒フラッグ [60×90cm(2×3)]",p:1000},{c:"その他",n:"Avenger 黒フラッグ [60×90cm(2×3)]",p:1000},{c:"その他",n:"Matthews フロッピーフラッグ (100x100cm)",p:1500},{c:"その他",n:"- オープンフレーム(フラッグ) 1x1m",p:1000},{c:"その他",n:"- オープンフレーム(ゲル) 3x3 (90x90cm)",p:1000},{c:"その他",n:"- オープンフレーム(ゲル) 4x4 (1.2x1.2m)",p:1000},{c:"その他",n:"SUNTECH マルチ背景布 2x6m [白黒]",p:1500},{c:"その他",n:"- 黒布 2x6m",p:3000},{c:"その他",n:"- クロマキー デジタルグリーン 3x3.6m",p:2000},{c:"その他",n:"SUNTECH クロマキー デジタルグリーン 3x7ｍ",p:3000},{c:"カメラアクセサリー",n:"Noga ノガアーム S",p:500},{c:"カメラアクセサリー",n:"Noga ノガアーム M",p:500},{c:"カメラアクセサリー",n:"Noga ノガアーム L",p:1000},{c:"カメラアクセサリー",n:"SmallRig フリクションアーム S",p:250},{c:"カメラアクセサリー",n:"Manfrotto ナノクランプ",p:500},{c:"カメラアクセサリー",n:"- Fクランプ",p:500},{c:"カメラアクセサリー",n:"- クランプアダプター",p:100},{c:"カメラアクセサリー",n:"- Vロックキット(Vロッククランプ)",p:700},{c:"カメラアクセサリー",n:"- Vロックキット(Vロッククランプ) (小)",p:700},{c:"カメラアクセサリー",n:"- Vロッククランプ",p:700},{c:"カメラアクセサリー",n:"Wooden Vロック ベースステーション&ウェッジキット",p:1000},{c:"カメラアクセサリー",n:"SmallRig コールドシュー",p:100},{c:"カメラアクセサリー",n:"ETSUMI シューアダプター 1/4インチ",p:100},{c:"カメラアクセサリー",n:"Leofoto アルカスイス互換プレート [PCL-60]",p:2000},{c:"カメラアクセサリー",n:"Ulanzi",p:300},{c:"カメラアクセサリー",n:"Manfrotto マジックアーム SET",p:2200},{c:"カメラアクセサリー",n:"Manfrotto ダブルクランプ",p:1000},{c:"カメラアクセサリー",n:"- スーパークランプ",p:500},{c:"カメラアクセサリー",n:"- エレンクリップ 6個 SET",p:500},{c:"カメラアクセサリー",n:"Manfrotto フリクションアーム S",p:250},{c:"その他",n:"IDX アクセサリーバッグ",p:500},{c:"その他",n:"SEKAIDO アクセサリーバッグ",p:500},{c:"その他",n:"SEKAIDO アクセサリーバッグ (大)",p:800},{c:"その他",n:"JAGUZ アクセサリーバッグ (大/茶色)",p:800},{c:"その他",n:"Portabrace アクセサリーバッグ (小)",p:500},{c:"その他",n:"- 赤カゴ",p:0},{c:"その他",n:"- おかもち",p:0},{c:"その他",n:"カメラバッグ",p:500},{c:"その他",n:"thinkTANK カメラバッグ(大) [ビデオリグ24]",p:1000},{c:"その他",n:"thinkTANK カメラバッグ [ビデオトランスポート18] (緑)",p:500},{c:"その他",n:"thinkTANK カメラバッグ [エアポートアドバンテージ] (黒)",p:500},{c:"その他",n:"Lowepro フリップサイド 400 AW III カメラバッグ",p:2000},{c:"その他",n:"thinkTANK",p:1000},{c:"その他",n:"- プラスチックケース",p:500},{c:"その他",n:"- スロープ",p:1000},{c:"その他",n:"elvid カチンコ",p:500},{c:"その他",n:"- 冠布 (かぶり布)",p:500},{c:"その他",n:"- 脚立 (3尺)",p:300},{c:"その他",n:"- 脚立 (6尺)",p:600},{c:"その他",n:"- 養生用毛布 [135×160cm]",p:100},{c:"その他",n:"- 養生用毛布 [140×190cm(柄付)]",p:100},{c:"その他",n:"- 非接触温度計",p:500},{c:"その他",n:"- 丸椅子 (キャスター付)",p:500},{c:"その他",n:"- アイボルト [3/8]",p:0},{c:"その他",n:"- アイボルト [1/4]",p:0},{c:"その他",n:"- カラビナ",p:0},{c:"その他",n:"- レーザー墨出し器 2,000",p:2000}];
 
 const SHOPS=['base','小輝日文','ビデオサービス','東京オフラインセンター','ライトアップ','自前'];
@@ -446,8 +514,22 @@ function redo(){if(!RS.length){toast('やり直せる操作がありません');
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key==='z'){e.preventDefault();undo();}
   if((e.metaKey||e.ctrlKey)&&(e.key==='y'||(e.shiftKey&&e.key==='z'))){e.preventDefault();redo();}
-  if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();saveCase();}
+  if((e.metaKey||e.ctrlKey)&&e.key==='s'&&!e.shiftKey){e.preventDefault();saveCase();}
+  if((e.metaKey||e.ctrlKey)&&e.key==='s'&&e.shiftKey){e.preventDefault();downloadHtml();}
 });
+
+function downloadHtml(){
+  const name=prompt('ファイル名を入力','shoot-budget.html');
+  if(!name)return;
+  const fname=name.endsWith('.html')?name:name+'.html';
+  const blob=new Blob([document.documentElement.outerHTML],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=fname;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('「'+fname+'」をダウンロードしました！');
+}
 
 /* HELPERS */
 function $id(id){return document.getElementById(id);}
@@ -459,16 +541,152 @@ function toast(msg){const t=$id('toast');t.textContent=msg;t.classList.add('on')
 /* HEADER TOGGLES */
 function toggleCheckDate(){
   const on=$v('hCheck')==='1';
+  if(!on){$id('hCheckDate').value='';const b=$id('checkDateBtn');if(b)b.textContent='日付を選択';}
+  renderMiniCal();
   $id('checkDateWrap').style.opacity=on?'1':'0.4';
   $id('checkDateWrap').style.pointerEvents=on?'auto':'none';
   if(!on){$id('hCheckDate').value='';const b=$id('checkDateBtn');if(b)b.textContent='日付を選択';}
 }
+
+let acCalY=new Date().getFullYear(),acCalM=new Date().getMonth();
+
+function toggleACDate(){
+  const on=$v('hACYn')==='1';
+  const wrap=$id('acDateWrap');
+  if(wrap){wrap.style.opacity=on?'1':'.4';wrap.style.pointerEvents=on?'auto':'none';}
+  if(!on){$id('hAC').value='';const btn=$id('acBtn');if(btn)btn.textContent='日付を選択';renderAllCals();}  renderMiniCal();updateAutodays();
+}
+function toggleACCal(e){
+  if(e)e.stopPropagation();
+  if($v('hACYn')!=='1')return;
+  closeAllCals('acCalPop');
+  const pop=$id('acCalPop');
+  if(!pop.classList.contains('on')){
+    const v=$v('hAC');
+    if(v){const d=new Date(v);acCalY=d.getFullYear();acCalM=d.getMonth();}
+    else{acCalY=new Date().getFullYear();acCalM=new Date().getMonth();}
+    pop.classList.add('on');renderACCal();
+  } else pop.classList.remove('on');
+}
+function acCalPrev(){acCalM--;if(acCalM<0){acCalM=11;acCalY--;}renderACCal();}
+function acCalNext(){acCalM++;if(acCalM>11){acCalM=0;acCalY++;}renderACCal();}
+function renderACCal(){
+  renderSingleCal({year:acCalY,month:acCalM,titleId:'acCalTitle',gridId:'acCalGrid',
+    txtId:'acCalTxt',legendId:'acCalPop_legend',selDate:$v('hAC'),
+    selColor:CAL_COLORS.ac,selLabel:'AC',otherMap:buildSingleOtherMap(['check','pickup','move']),clickFn:'acCalClick'});
+}
+function acCalClick(ds,e){
+  if(e)e.stopPropagation();
+  $id('hAC').value=ds;
+  $id('acBtn').textContent=ds;
+  refresh();renderACCal();renderCal();renderRetCal();renderMiniCal();updateAutodays();
+}
+function clear_acCalPop(){$id('hAC').value='';$id('acBtn').textContent='日付を選択';renderACCal();refresh();}
+
 function toggleMoveDate(){
   const on=$v('hMoveYn')==='1';
   $id('moveDateWrap').style.opacity=on?'1':'0.4';
   $id('moveDateWrap').style.pointerEvents=on?'auto':'none';
   if(!on){$id('hMove').value='';const b=$id('moveBtn');if(b)b.textContent='日付を選択';updateAutodays();}
 }
+
+
+
+/* ===== DATE VALIDATION ===== */
+function dateErr(msg){
+  // トーストをエラー色で表示
+  const t=document.getElementById('toast');
+  t.textContent='⚠️ '+msg;
+  t.style.background='linear-gradient(135deg,#E84040,#FF6B6B)';
+  t.classList.add('on');
+  setTimeout(()=>{t.classList.remove('on');t.style.background='';},3000);
+}
+
+function validateDates(changed){
+  const cd=$v('hCheck')==='1'?$v('hCheckDate'):'';
+  const pu=$v('hPickup');
+  const mv=$v('hMoveYn')==='1'?$v('hMove'):'';
+  const shootSorted=[...shootDates].sort();
+  const shootFirst=shootSorted[0]||'';
+  const ret=$v('hReturn');
+
+  // チェック日 > PU日
+  if(changed==='pickup'&&cd&&pu&&pu<cd){
+    dateErr('ピックアップ日は機材チェック日より前にできません');
+    return false;
+  }
+  // PU日 > 移動日
+  if(changed==='move'&&pu&&mv&&mv<pu){
+    dateErr('移動日はピックアップ日より前にできません');
+    return false;
+  }
+  // 移動日 >= 使用日開始（同日もNG）
+  if(changed==='shoot'&&mv&&shootFirst&&shootFirst<=mv){
+    dateErr('使用日は移動日より後にしてください');
+    return false;
+  }
+  // PU日 >= 使用日開始（移動なし時）
+  if(changed==='shoot'&&!mv&&pu&&shootFirst&&shootFirst<pu){
+    dateErr('使用日はピックアップ日より前にできません');
+    return false;
+  }
+  // 使用日 > 返却日
+  if(changed==='ret'&&shootSorted.length&&ret&&ret<shootSorted[shootSorted.length-1]){
+    dateErr('返却日は使用日より前にできません');
+    return false;
+  }
+  return true;
+}
+
+
+/* ===== SCHEDULE TEXT ===== */
+const DOW=['日','月','火','水','木','金','土'];
+function fmtDate(ds){
+  if(!ds)return '';
+  const d=new Date(ds);
+  return ds+' ('+DOW[d.getDay()]+')';
+}
+function renderMiniCal(){
+  const el=$id('scheduleText');
+  if(!el)return;
+  const cd=$v('hCheck')==='1'?$v('hCheckDate'):'';
+  const pu=$v('hPickup');
+  const puOt=$v('hPickupOt');
+  const mv=$v('hMoveYn')==='1'?$v('hMove'):'';
+  const ac=$v('hACYn')==='1'?$v('hAC'):'';
+  const sorted=[...shootDates].sort();
+  const ret=$v('hReturn');
+  const retOt=$v('hReturnOt');
+
+  function row(label,bg,value){
+    const txt=value
+      ?`<span style="font-weight:600;color:var(--tx)">${value}</span>`
+      :`<span style="color:var(--ht)">—</span>`;
+    return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--bdr)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${bg};flex-shrink:0"></span>
+      <span style="flex:0 0 48px;font-size:10px;font-weight:700;color:var(--mt)">${label}</span>
+      <span style="flex:1;font-size:11px">${txt}</span>
+    </div>`;
+  }
+
+  const shootTxt=sorted.length===0?'':sorted.length===1
+    ?fmtDate(sorted[0])
+    :fmtDate(sorted[0])+' 〜 '+fmtDate(sorted[sorted.length-1])+' <span style="font-size:10px;color:var(--mt)">（'+sorted.length+'日）</span>';
+  const puTxt=pu?(fmtDate(pu)+(puOt?' <span style="font-size:10px;color:var(--ac);font-weight:700">['+puOt+']</span>':'')):'';
+  const retTxt=ret?(fmtDate(ret)+(retOt?' <span style="font-size:10px;color:var(--ac);font-weight:700">['+retOt+']</span>':'')):'';
+
+  el.innerHTML=[
+    row('チェック','#FF9500',cd?fmtDate(cd):''),
+    row('ピックアップ','#FFD60A',puTxt),
+    row('移動','#00C896',mv?fmtDate(mv):''),
+    row('アングルチェック','#AF52DE',ac?fmtDate(ac):''),
+    row('使用日','#5B4FE8',shootTxt),
+    row('返却','#FF6B6B',retTxt),
+  ].join('');
+}
+
+function miniCalPrev(){}
+function miniCalNext(){}
 
 
 /* ===== SINGLE DATE CALENDAR ===== */
@@ -486,8 +704,21 @@ function positionCal(popId, btnId){
   pop.style.left=left+'px';
 }
 
+
+function confirmShootIfPending(){
+  if(!calRangeStart) return;
+  const prevDates=[...shootDates];
+  shootDates=[calRangeStart];
+  calRangeStart=null;
+  if(!validateDates('shoot')){
+    shootDates=prevDates;
+  } else {
+    updateShootBtn();renderCal();refresh();updateAutodays();renderRetCal();
+  }
+}
 function closeAllCals(except){
-  ['checkCalPop','puCalPop','moveCalPop','retCalPop','calPop'].forEach(id=>{
+  if(except!=='calPop') confirmShootIfPending();
+  ['checkCalPop','puCalPop','moveCalPop','acCalPop','retCalPop','calPop'].forEach(id=>{
     if(id!==except){const p=$id(id);if(p)p.classList.remove('on');}
   });
 }
@@ -497,64 +728,81 @@ const CAL_COLORS={
   check:{bg:'#FF9500',tc:'#fff',label:'チェック'},
   pickup:{bg:'#FFD60A',tc:'#1A1D3A',label:'PU'},
   move:{bg:'#00C896',tc:'#fff',label:'移動'},
+  ac:{bg:'#AF52DE',tc:'#fff',label:'AC'},
   shoot:{bg:'#5B4FE8',tc:'#fff',label:'撮影'},
   ret:{bg:'#FF6B6B',tc:'#fff',label:'返却'},
 };
 
 function buildSingleOtherMap(include){
   const map={};
-  if(include.includes('check')&&$v('hCheck')==='1'&&$v('hCheckDate'))
-    map[$v('hCheckDate')]={...CAL_COLORS.check};
-  if(include.includes('pickup')&&$v('hPickup'))
-    map[$v('hPickup')]={...CAL_COLORS.pickup};
-  if(include.includes('move')&&$v('hMoveYn')==='1'&&$v('hMove'))
-    map[$v('hMove')]={...CAL_COLORS.move};
-  if(include.includes('shoot')){
+  const hasMv=$v('hMoveYn')==='1'&&$v('hMove');
+  // 移動日なしの場合、使用日カレンダーに返却日も表示するため動的にincludeを拡張
+  const inc=[...include];
+  if(!hasMv&&!inc.includes('ret')&&inc.includes('shoot')) inc.push('ret');
+  function addToMap(ds, color){
+    if(!ds) return;
+    if(!map[ds]) map[ds]={...color};
+    // 同日に複数ある場合はextraに追記
+    else if(!map[ds].extra) map[ds].extra=[{...color}];
+    else map[ds].extra.push({...color});
+  }
+  if(inc.includes('check')&&$v('hCheck')==='1') addToMap($v('hCheckDate'),{...CAL_COLORS.check,label:'チェック'});
+  if(inc.includes('pickup')) addToMap($v('hPickup'),{...CAL_COLORS.pickup,label:'PU'});
+  if(inc.includes('move')&&hasMv) addToMap($v('hMove'),{...CAL_COLORS.move,label:'移動'});
+  if(inc.includes('ac')&&$v('hACYn')==='1') addToMap($v('hAC'),{...CAL_COLORS.ac,label:'AC'});
+  if(inc.includes('shoot')){
     const sorted=[...shootDates].sort();
     sorted.forEach((d,i)=>{
-      if(d&&!map[d]) map[d]={...CAL_COLORS.shoot,
-        label:i===0?'撮影開始':i===sorted.length-1?'撮影終了':'撮影'};
+      const label=i===0?'撮影開始':i===sorted.length-1?'撮影終了':'撮影';
+      addToMap(d,{...CAL_COLORS.shoot,label});
     });
   }
-  if(include.includes('ret')&&$v('hReturn'))
-    map[$v('hReturn')]={...CAL_COLORS.ret};
+  if(inc.includes('ret')) addToMap($v('hReturn'),{...CAL_COLORS.ret,label:'返却'});
   return map;
 }
 
 function renderSingleCal(opts){
-  // opts: {year,month,titleId,gridId,txtId,legendId,selDate,selColor,otherMap,clickFn}
   const months=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
   $id(opts.titleId).textContent=opts.year+'年'+months[opts.month];
   const first=new Date(opts.year,opts.month,1).getDay();
   const days=new Date(opts.year,opts.month+1,0).getDate();
   const sc=opts.selColor||{bg:'var(--ac)',tc:'#fff'};
+  const totalCells=42; // 常に6行固定
   let cells='';
   for(let i=0;i<first;i++) cells+='<div></div>';
   for(let d=1;d<=days;d++){
     const ds=toStr(opts.year,opts.month,d);
     const isSel=opts.selDate===ds;
     const ot=opts.otherMap[ds];
-    let cls='cal-day',badge='',style='';
-    if(isSel){
-      style=`background:${sc.bg};color:${sc.tc};border-radius:6px;font-weight:700;`;
-    } else if(ot){
-      style=`background:${ot.bg};color:${ot.tc};border-radius:6px;font-weight:700;`;
-      badge=`<div class="cal-badge">${ot.label}</div>`;
+    // 全ての役割を収集
+    // 順番固定: チェック→PU→移動→使用→返却
+    const ORDER=['チェック','PU','移動','AC','撮影開始','撮影','撮影終了','返却','選択'];
+    const rolesRaw=[];
+    if(isSel) rolesRaw.push({bg:sc.bg,tc:sc.tc,label:opts.selLabel||'選択'});
+    if(ot&&!rolesRaw.find(r=>r.label===ot.label)) rolesRaw.push({bg:ot.bg,tc:ot.tc,label:ot.label});
+    if(ot&&ot.extra) ot.extra.forEach(ex=>{ if(!rolesRaw.find(r=>r.label===ex.label)) rolesRaw.push({bg:ex.bg,tc:ex.tc,label:ex.label}); });
+    const roles=rolesRaw.sort((a,b)=>{const ai=ORDER.indexOf(a.label),bi=ORDER.indexOf(b.label);return (ai<0?99:ai)-(bi<0?99:bi);});
+    if(roles.length===0){
+      cells+=`<div class="cal-day" onclick="${opts.clickFn}('${ds}',event)" onmouseover="this.style.background='var(--acl)'" onmouseout="this.style.background=''">${d}</div>`;
+    } else if(roles.length===1){
+      const r=roles[0];
+      cells+=`<div class="cal-day" style="background:${r.bg};color:${r.tc};border-radius:6px;font-weight:700;min-height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 0;cursor:pointer" onclick="${opts.clickFn}('${ds}',event)">${d}<div style="font-size:8px;font-weight:700;line-height:1.2;margin-top:1px">${r.label}</div></div>`;
+    } else {
+      const badges=roles.map(r=>`<div style="background:${r.bg};color:${r.tc};font-size:7px;font-weight:700;border-radius:3px;padding:0 3px;line-height:1.4;margin-top:1px;width:100%;text-align:center">${r.label}</div>`).join('');
+      cells+=`<div class="cal-day" style="border-radius:6px;padding:2px 2px;min-height:42px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;cursor:pointer;background:#f5f5f5;border:1px solid #ddd" onclick="${opts.clickFn}('${ds}',event)"><span style="font-size:12px;font-weight:700;color:var(--tx);margin-top:1px">${d}</span>${badges}</div>`;
     }
-    cells+=`<div class="${cls}" style="${style}" onclick="${opts.clickFn}('${ds}',event)">${d}${badge}</div>`;
   }
   $id(opts.gridId).innerHTML=cells;
-  // テキスト
   $id(opts.txtId).textContent=opts.selDate||'未選択';
-  // 凡例
   const leg=$id(opts.legendId);
   if(leg){
-    const types=Object.values(opts.otherMap).filter((v,i,a)=>a.findIndex(x=>x.label===v.label)===i);
-    leg.innerHTML=types.map(t=>`<span><i style="background:${t.bg}"></i>${t.label}</span>`).join('');
+    const shown=[];
+    if(opts.selDate) shown.push({bg:sc.bg,label:opts.selLabel||'選択'});
+    Object.values(opts.otherMap).forEach(v=>{if(!shown.find(r=>r.label===v.label)) shown.push(v);});
+    leg.innerHTML=shown.map(t=>`<span><i style="background:${t.bg}"></i>${t.label}</span>`).join('');
   }
 }
 
-/* チェック日カレンダー */
 let checkCalY=new Date().getFullYear(),checkCalM=new Date().getMonth();
 function toggleCheckCal(e){
   if(e)e.stopPropagation();
@@ -565,22 +813,21 @@ function toggleCheckCal(e){
     const v=$v('hCheckDate');
     if(v){const d=new Date(v);checkCalY=d.getFullYear();checkCalM=d.getMonth();}
     else{checkCalY=new Date().getFullYear();checkCalM=new Date().getMonth();}
-    pop.classList.add('on');positionCal('checkCalPop','checkDateBtn');renderCheckCal();
-  } else {pop.classList.remove('on');}
+    pop.classList.add('on');renderCheckCal();
+  } else pop.classList.remove('on');
 }
 function checkCalPrev(){checkCalM--;if(checkCalM<0){checkCalM=11;checkCalY--;}renderCheckCal();}
 function checkCalNext(){checkCalM++;if(checkCalM>11){checkCalM=0;checkCalY++;}renderCheckCal();}
 function renderCheckCal(){
   renderSingleCal({year:checkCalY,month:checkCalM,titleId:'checkCalTitle',gridId:'checkCalGrid',
     txtId:'checkCalTxt',legendId:'checkCalPop_legend',selDate:$v('hCheckDate'),
-    selColor:CAL_COLORS.check,otherMap:{},clickFn:'checkCalClick'});
+    selColor:CAL_COLORS.check,selLabel:'チェック',otherMap:{},clickFn:'checkCalClick'});
 }
 function checkCalClick(ds,e){
   if(e)e.stopPropagation();
   $id('hCheckDate').value=ds;
   $id('checkDateBtn').textContent=ds;
-  $id('checkCalPop').classList.remove('on');
-  refresh();
+  refresh();renderCheckCal();renderPUCal();renderMoveCal();renderCal();renderRetCal();renderMiniCal();
 }
 function clear_checkCalPop(){$id('hCheckDate').value='';$id('checkDateBtn').textContent='日付を選択';renderCheckCal();refresh();}
 
@@ -602,14 +849,19 @@ function puCalNext(){puCalM++;if(puCalM>11){puCalM=0;puCalY++;}renderPUCal();}
 function renderPUCal(){
   renderSingleCal({year:puCalY,month:puCalM,titleId:'puCalTitle',gridId:'puCalGrid',
     txtId:'puCalTxt',legendId:'puCalPop_legend',selDate:$v('hPickup'),
-    selColor:CAL_COLORS.pickup,otherMap:buildSingleOtherMap(['check']),clickFn:'puCalClick'});
+    selColor:CAL_COLORS.pickup,selLabel:'PU',otherMap:buildSingleOtherMap(['check']),clickFn:'puCalClick'});
 }
 function puCalClick(ds,e){
   if(e)e.stopPropagation();
+  const prev=$v('hPickup');
   $id('hPickup').value=ds;
+  if(!validateDates('pickup')){
+    $id('hPickup').value=prev;
+    $id('puBtn').textContent=prev||'日付を選択';
+    return;
+  }
   $id('puBtn').textContent=ds;
-  $id('puCalPop').classList.remove('on');
-  refresh();renderCal();renderMoveCal();renderRetCal();
+  refresh();renderPUCal();renderCal();renderMoveCal();renderRetCal();renderMiniCal();
 }
 function clear_puCalPop(){$id('hPickup').value='';$id('puBtn').textContent='日付を選択';renderPUCal();refresh();}
 
@@ -632,14 +884,19 @@ function moveCalNext(){moveCalM++;if(moveCalM>11){moveCalM=0;moveCalY++;}renderM
 function renderMoveCal(){
   renderSingleCal({year:moveCalY,month:moveCalM,titleId:'moveCalTitle',gridId:'moveCalGrid',
     txtId:'moveCalTxt',legendId:'moveCalPop_legend',selDate:$v('hMove'),
-    selColor:CAL_COLORS.move,otherMap:buildSingleOtherMap(['check','pickup']),clickFn:'moveCalClick'});
+    selColor:CAL_COLORS.move,selLabel:'移動',otherMap:buildSingleOtherMap(['check','pickup']),clickFn:'moveCalClick'});
 }
 function moveCalClick(ds,e){
   if(e)e.stopPropagation();
+  const prev=$v('hMove');
   $id('hMove').value=ds;
+  if(!validateDates('move')){
+    $id('hMove').value=prev;
+    $id('moveBtn').textContent=prev||'日付を選択';
+    return;
+  }
   $id('moveBtn').textContent=ds;
-  $id('moveCalPop').classList.remove('on');
-  refresh();renderCal();renderRetCal();updateAutodays();
+  refresh();renderMoveCal();renderCal();renderRetCal();updateAutodays();renderMiniCal();
 }
 function clear_moveCalPop(){$id('hMove').value='';$id('moveBtn').textContent='日付を選択';renderMoveCal();refresh();updateAutodays();}
 
@@ -661,24 +918,32 @@ function retCalNext(){retCalM++;if(retCalM>11){retCalM=0;retCalY++;}renderRetCal
 function renderRetCal(){
   renderSingleCal({year:retCalY,month:retCalM,titleId:'retCalTitle',gridId:'retCalGrid',
     txtId:'retCalTxt',legendId:'retCalPop_legend',selDate:$v('hReturn'),
-    selColor:CAL_COLORS.ret,otherMap:buildSingleOtherMap(['check','pickup','move','shoot']),clickFn:'retCalClick'});
+    selColor:CAL_COLORS.ret,selLabel:'返却',otherMap:buildSingleOtherMap(['check','pickup','move','ac','shoot']),clickFn:'retCalClick'});
 }
 function retCalClick(ds,e){
   if(e)e.stopPropagation();
+  const prev=$v('hReturn');
   $id('hReturn').value=ds;
+  if(!validateDates('ret')){
+    $id('hReturn').value=prev;
+    $id('retBtn').textContent=prev||'日付を選択';
+    return;
+  }
   $id('retBtn').textContent=ds;
-  $id('retCalPop').classList.remove('on');
-  refresh();
+  refresh();renderRetCal();renderCal();renderMiniCal();
 }
 function clear_retCalPop(){$id('hReturn').value='';$id('retBtn').textContent='日付を選択';renderRetCal();refresh();}
 
 /* 全カレンダーを外クリックで閉じる */
 document.addEventListener('click',e=>{
-  ['checkCalPop','puCalPop','moveCalPop','retCalPop','calPop'].forEach(id=>{
+  ['checkCalPop','puCalPop','moveCalPop','acCalPop','retCalPop','calPop'].forEach(id=>{
     const pop=$id(id);
     if(pop&&pop.classList.contains('on')&&!pop.contains(e.target)){
-      const btns={checkCalPop:'checkDateBtn',puCalPop:'puBtn',moveCalPop:'moveBtn',retCalPop:'retBtn',calPop:'shootBtn'};
-      if(e.target!==$id(btns[id])) pop.classList.remove('on');
+      const btns={checkCalPop:'checkDateBtn',puCalPop:'puBtn',moveCalPop:'moveBtn',acCalPop:'acBtn',retCalPop:'retBtn',calPop:'shootBtn'};
+      if(e.target!==$id(btns[id])){
+        if(id==='calPop') confirmShootIfPending();
+        pop.classList.remove('on');
+      }
     }
   });
 });
@@ -687,16 +952,59 @@ document.addEventListener('click',e=>{
 /* AUTO DAYS */
 function updateAutodays(){
   const moveCnt=$v('hMoveYn')==='1'&&$v('hMove')?1:0;
+  const acCnt=$v('hACYn')==='1'&&$v('hAC')?1:0;
   const shootCnt=shootDates.filter(d=>d).length;
-  const auto=moveCnt*0.5+shootCnt;
+  const auto=moveCnt*0.5+acCnt*0.5+shootCnt;
   if(!auto) return;
-  GC.forEach(c=>c.items.forEach(i=>{ if(!i._manualD) i.d=auto; }));
+  const allItems=GC.flatMap(c=>c.items);
+  const needUpdate=allItems.filter(i=>i.d!==auto);
+  if(!needUpdate.length) return;
+  const manualCnt=allItems.filter(i=>i._manualD&&i.d!==auto).length;
+  if(manualCnt>0){
+    // 手動設定がある→3択ダイアログ
+    showAutodayDialog(auto, manualCnt);
+  } else {
+    // 手動設定なし→そのまま全更新
+    GC.forEach(c=>c.items.forEach(i=>{i.d=auto;}));
+    renderGear();refresh();
+    toast('機材の日数を '+auto+'日 に更新しました');
+  }
+}
+
+function showAutodayDialog(auto, manualCnt){
+  // モーダルを動的生成
+  const existing=document.getElementById('autodayModal');
+  if(existing) existing.remove();
+  const div=document.createElement('div');
+  div.id='autodayModal';
+  div.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+  div.innerHTML=`
+    <div style="background:#fff;border-radius:14px;padding:24px;width:340px;box-shadow:0 8px 40px rgba(0,0,0,.2)">
+      <div style="font-size:15px;font-weight:700;margin-bottom:6px">📅 使用日が変わりました</div>
+      <div style="font-size:13px;color:var(--mt);margin-bottom:20px">全機材の日数を <strong>${auto}日</strong> に更新しますか？</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button onclick="applyAutoday(${auto},'all')" style="height:40px;border-radius:10px;border:none;background:var(--ac);color:#fff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer">全機材を更新</button>
+        <button onclick="applyAutoday(${auto},'skip')" style="height:40px;border-radius:10px;border:2px solid var(--ac);background:#fff;color:var(--ac);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer">手動設定（${manualCnt}件）以外を更新</button>
+        <button onclick="shootDates=shootDatesBak.length?[...shootDatesBak]:shootDates;updateShootBtn();renderCal();document.getElementById('autodayModal').remove()" style="height:36px;border-radius:10px;border:2px solid var(--bdr);background:#fff;color:var(--mt);font-size:13px;font-family:inherit;cursor:pointer">キャンセル</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+function applyAutoday(auto, mode){
+  document.getElementById('autodayModal').remove();
+  if(mode==='all'){
+    GC.forEach(c=>c.items.forEach(i=>{i.d=auto;i._manualD=false;}));
+    toast('全機材の日数を '+auto+'日 に更新しました');
+  } else {
+    GC.forEach(c=>c.items.forEach(i=>{if(!i._manualD) i.d=auto;}));
+    toast('手動設定以外の日数を '+auto+'日 に更新しました');
+  }
   renderGear();refresh();
-  toast('機材の日数を '+auto+'日 に自動設定しました');
 }
 
 /* ===== CALENDAR ===== */
-let shootDates=[], calRangeStart=null;
+let shootDates=[], shootDatesBak=[], calRangeStart=null;
 let calY=new Date().getFullYear(), calM=new Date().getMonth();
 
 function toggleCal(e){
@@ -717,18 +1025,24 @@ document.addEventListener('click',e=>{
 });
 function calPrev(){calM--;if(calM<0){calM=11;calY--;}renderCal();}
 function calNext(){calM++;if(calM>11){calM=0;calY++;}renderCal();}
-function clearShoot(){shootDates=[];calRangeStart=null;updateShootBtn();renderCal();refresh();updateAutodays();}
+function clearShoot(){shootDates=[];shootDatesBak=[];calRangeStart=null;updateShootBtn();renderCal();refresh();updateAutodays();}
 function toStr(y,m,d){return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 function sToD(s){const p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
 
 function getOtherMap(){
   const map={};
-  const cd=$v('hCheck')==='1'?$v('hCheckDate'):'';
-  const pu=$v('hPickup');
-  const mv=$v('hMoveYn')==='1'?$v('hMove'):'';
-  if(cd) map[cd]={cls:'other-check',label:'チェック',bg:'#FF9500',tc:'#fff'};
-  if(pu&&!map[pu]) map[pu]={cls:'other-pickup',label:'PU',bg:'#FFD60A',tc:'#1A1D3A'};
-  if(mv&&!map[mv]) map[mv]={cls:'other-move',label:'移動',bg:'#00C896',tc:'#fff'};
+  const hasMv=$v('hMoveYn')==='1'&&$v('hMove');
+  function add(ds,cls,label,bg,tc){
+    if(!ds)return;
+    if(!map[ds])map[ds]={cls,label,bg,tc};
+    else if(!map[ds].extra)map[ds].extra=[{cls,label,bg,tc}];
+    else map[ds].extra.push({cls,label,bg,tc});
+  }
+  if($v('hCheck')==='1')add($v('hCheckDate'),'other-check','チェック','#FF9500','#fff');
+  add($v('hPickup'),'other-pickup','PU','#FFD60A','#1A1D3A');
+  if(hasMv)add($v('hMove'),'other-move','移動','#00C896','#fff');
+  if($v('hACYn')==='1')add($v('hAC'),'other-ac','AC','#AF52DE','#fff');
+  add($v('hReturn'),'other-ret','返却','#FF6B6B','#fff');
   return map;
 }
 
@@ -740,62 +1054,88 @@ function renderCal(){
   const selSet=new Set(shootDates);
   const sorted=[...shootDates].sort();
   const rs=sorted[0]?sToD(sorted[0]):null;
-  const re=sorted[sorted.length-1]?sToD(sorted[sorted.length-1]):null;
+  const re2=sorted[sorted.length-1]?sToD(sorted[sorted.length-1]):null;
   const others=getOtherMap();
+  const ORDER=['チェック','PU','移動','AC','返却'];
+  const totalCells=42; // 常に6行固定
   let cells='';
   for(let i=0;i<first;i++) cells+='<div></div>';
   for(let d=1;d<=days;d++){
     const ds=toStr(calY,calM,d);
     const dt=sToD(ds);
     const isSel=selSet.has(ds);
-    const inRange=rs&&re&&dt>rs&&dt<re;
+    const inRange=rs&&re2&&dt>rs&&dt<re2;
     const isStart=sorted[0]===ds;
     const isEnd=sorted[sorted.length-1]===ds&&sorted.length>1;
     const ot=others[ds];
-    let cls='cal-day';
-    let badge='';
-    if(isSel){
-      if(sorted.length===1) cls+=' sel';
-      else if(isStart) cls+=' sel sel-start';
-      else if(isEnd) cls+=' sel-end';
-      else cls+=' sel sel-mid';
-    } else if(inRange){
-      cls+=' range';
-      if(dt.getDay()===0||d===1) cls=cls.replace('range','range')+';border-radius:6px 0 0 6px';
-      if(dt.getDay()===6||d===days) cls=cls+';border-radius:0 6px 6px 0';
-    } else if(ot){
-      cls+=' '+ot.cls;
-      badge='<div class="cal-badge">'+ot.label+'</div>';
+    // 他役割バッジ（チェック・PU・移動・返却）を順番通りに収集
+    const otBadges=[];
+    if(ot){
+      const allOts=[ot,...(ot.extra||[])];
+      allOts.sort((a,b)=>(ORDER.indexOf(a.label)<0?99:ORDER.indexOf(a.label))-(ORDER.indexOf(b.label)<0?99:ORDER.indexOf(b.label)));
+      allOts.forEach(o=>otBadges.push(o));
     }
-    cells+=`<div class="${cls}" onclick="calClick('${ds}',event)">${d}${badge}</div>`;
+    const badgeHtml=otBadges.map(o=>`<div style="background:${o.bg};color:${o.tc};font-size:7px;font-weight:700;border-radius:3px;padding:0 3px;line-height:1.5;margin-top:1px;width:100%;text-align:center;box-sizing:border-box">${o.label}</div>`).join('');
+    const minH=otBadges.length>0?(30+otBadges.length*14)+'px':'30px';
+    if(isSel||inRange){
+      let cls='cal-day';
+      if(isSel){
+        if(sorted.length===1) cls+=' sel';
+        else if(isStart) cls+=' sel sel-start';
+        else if(isEnd) cls+=' sel-end';
+        else cls+=' sel sel-mid';
+      } else {
+        cls+=' range';
+      }
+      cells+=`<div class="${cls}" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:${minH};padding:3px 1px;cursor:pointer" onclick="calClick('${ds}',event)"><span style="font-size:12px;font-weight:700;line-height:1.4">${d}</span>${badgeHtml}</div>`;
+    } else if(ot){
+      cells+=`<div class="cal-day" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:${minH};padding:3px 1px;cursor:pointer" onclick="calClick('${ds}',event)"><span style="font-size:12px;font-weight:700;line-height:1.4">${d}</span>${badgeHtml}</div>`;
+    } else {
+      cells+=`<div class="cal-day" style="min-height:30px;display:flex;align-items:center;justify-content:center" onclick="calClick('${ds}',event)">${d}</div>`;
+    }
   }
   $id('calGrid').innerHTML=cells;
-  // テキスト
   const txt=$id('calTxt');
   if(!shootDates.length) txt.textContent='未選択';
   else if(shootDates.length===1) txt.textContent=sorted[0];
   else txt.textContent=sorted[0]+' 〜 '+sorted[sorted.length-1]+' ('+shootDates.length+'日)';
-  // 凡例
   const leg=$id('calLegend');
   const types=[];
-  if($v('hCheck')==='1'&&$v('hCheckDate')) types.push({cls:'other-check',label:'チェック',bg:'#FF9500',tc:'#fff'});
-  if($v('hPickup')) types.push({cls:'other-pickup',label:'PU',bg:'#FFD60A',tc:'#1A1D3A'});
-  if($v('hMoveYn')==='1'&&$v('hMove')) types.push({cls:'other-move',label:'移動',bg:'#00C896',tc:'#fff'});
+  if($v('hCheck')==='1'&&$v('hCheckDate')) types.push({bg:'#FF9500',label:'チェック'});
+  if($v('hPickup')) types.push({bg:'#FFD60A',label:'PU'});
+  if($v('hMoveYn')==='1'&&$v('hMove')) types.push({bg:'#00C896',label:'移動'});
   leg.innerHTML=types.map(t=>`<span><i style="background:${t.bg}"></i>${t.label}</span>`).join('');
 }
-
 function calClick(ds,e){
   if(e) e.stopPropagation();
   if(!calRangeStart){
+    // 1クリック目: 開始日を選択（ダイアログ出さない）
     calRangeStart=ds; shootDates=[ds];
+    updateShootBtn(); renderCal();
   } else {
-    const s=calRangeStart<ds?calRangeStart:ds;
+    // 2クリック目: 範囲確定 → ここでバックアップしてダイアログ
+    shootDatesBak=[...shootDates];
+    const s2=calRangeStart<ds?calRangeStart:ds;
     const end=calRangeStart<ds?ds:calRangeStart;
-    const arr=[];let cur=sToD(s);const endD=sToD(end);
+    const arr=[];let cur=sToD(s2);const endD=sToD(end);
     while(cur<=endD){arr.push(toStr(cur.getFullYear(),cur.getMonth(),cur.getDate()));cur.setDate(cur.getDate()+1);}
+    const prevDates=[...shootDates];
     shootDates=arr; calRangeStart=null;
+    if(!validateDates('shoot')){
+      shootDates=prevDates;
+      updateShootBtn();renderCal();
+      return;
+    }
+    // 返却日が使用日最終日より前になっていたらクリア
+    const retVal=$v('hReturn');
+    const newLastShoot=[...shootDates].sort().slice(-1)[0];
+    if(retVal&&retVal<newLastShoot){
+      $id('hReturn').value='';
+      const rb=$id('retBtn');if(rb)rb.textContent='日付を選択';
+      toast('使用日を延長したため、返却日をクリアしました');
+    }
+    updateShootBtn(); renderCal(); refresh(); updateAutodays(); renderRetCal(); renderMiniCal();
   }
-  updateShootBtn(); renderCal(); refresh(); updateAutodays();
 }
 
 function updateShootBtn(){
@@ -807,31 +1147,46 @@ function updateShootBtn(){
 }
 
 /* SEARCH */
+function switchShop(shop){
+  currentShop=shop;
+  // タブのアクティブ状態更新
+  document.querySelectorAll('.shop-tab').forEach(t=>t.classList.remove('active'));
+  const tabId='tab-'+(shop==='base'?'base':'koki');
+  const tab=document.getElementById(tabId);
+  if(tab) tab.classList.add('active');
+  // カテゴリセレクトをリセット
+  $id('sq').value='';
+  $id('sc').value='';
+  doSearch();
+}
+
 function doSearch(){
   const q=($v('sq')||'').trim().toLowerCase();
   const cat=$v('sc');
   if(!q&&!cat){$id('sbCnt').textContent='';$id('sbList').innerHTML='<div style="text-align:center;padding:2rem;color:var(--ht);font-size:12px;line-height:1.8">🔍 カテゴリを選択するか<br>機材名で検索してください</div>';return;}
-  const res=M.filter(m=>(!cat||m.c===cat)&&(!q||m.n.toLowerCase().includes(q)));
+  const src=currentShop==='base'?M:KM;
+  const res=src.filter(m=>(!cat||m.c===cat)&&(!q||m.n.toLowerCase().includes(q)));
   $id('sbCnt').textContent=res.length+'件';
   if(!res.length){$id('sbList').innerHTML='<div style="text-align:center;padding:2rem;color:var(--ht);font-size:12px">該当なし</div>';return;}
   function hl(str,q){if(!q)return str;const i=str.toLowerCase().indexOf(q);if(i<0)return str;return str.slice(0,i)+'<span class="hl">'+str.slice(i,i+q.length)+'</span>'+str.slice(i+q.length);}
-  $id('sbList').innerHTML=res.slice(0,200).map(m=>{const i=M.indexOf(m);return `<div class="mi" onclick="addFromM(${i})"><div class="mi-info"><div class="mi-name">${hl(m.n,q)}</div><div class="mi-cat">${m.c}</div></div><div class="mi-price">${fm(m.p)}<span style="font-size:10px;color:var(--ht)">/日</span></div><button class="mi-add" onclick="event.stopPropagation();addFromM(${i})">＋</button></div>`;}).join('');
+  $id('sbList').innerHTML=res.slice(0,200).map(m=>{const i=src.indexOf(m);return `<div class="mi" onclick="addFromM(${i})"><div class="mi-info"><div class="mi-name">${hl(m.n,q)}</div><div class="mi-cat">${m.c}</div></div><div class="mi-price">${fm(m.p)}<span style="font-size:10px;color:var(--ht)">/日</span></div><button class="mi-add" onclick="event.stopPropagation();addFromM(${i})">＋</button></div>`;}).join('');
 }
 
 function addFromM(i){
-  sn();const m=M[i];
+  sn();const src=currentShop==='base'?M:KM;const m=src[i];
   let c=GC.find(c=>c.cat===m.c);
   if(!c){GC.push({cat:m.c,items:[]});c=GC[GC.length-1];}
-  const ex=c.items.find(x=>x.n===m.n&&x.s==='base');
-  if(ex){ex.q++;toast(m.n+' の数量を増やしました');}
-  else{const autoDays=calcAutoDays();c.items.push({id:nid++,n:m.n,s:'base',d:autoDays||1,q:1,p:m.p,_new:true,_manualD:false});toast('追加: '+m.n);}
+  const autoDays=calcAutoDays();
+  c.items.push({id:nid++,n:m.n,s:m.s||currentShop,d:autoDays||1,q:1,p:m.p,note:'',_new:true,_manualD:false});
+  toast('追加: '+m.n);
   renderAll();
 }
 
 function calcAutoDays(){
   const moveCnt=$v('hMoveYn')==='1'&&$v('hMove')?1:0;
+  const acCnt=$v('hACYn')==='1'&&$v('hAC')?1:0;
   const shootCnt=shootDates.filter(d=>d).length;
-  return moveCnt*0.5+shootCnt;
+  return moveCnt*0.5+acCnt*0.5+shootCnt;
 }
 
 /* GEAR */
@@ -872,7 +1227,7 @@ function renderOt(){
 }
 
 function delGear(cat,id){sn();const c=GC.find(c=>c.cat===cat);c.items=c.items.filter(i=>i.id!==id);renderGear();refresh();}
-function chG(cat,id,f,v){sn();const c=GC.find(c=>c.cat===cat);const i=c.items.find(i=>i.id===id);if(!i)return;i[f]=f==='n'||f==='s'?v:(parseFloat(v)||0);if(f==='d')i._manualD=true;renderGear();refresh();}
+function chG(cat,id,f,v){sn();const c=GC.find(c=>c.cat===cat);const i=c.items.find(i=>i.id===id);if(!i)return;i[f]=f==='n'||f==='s'||f==='note'?v:(parseFloat(v)||0);if(f==='d')i._manualD=true;renderGear();refresh();}
 function renderGear(){
   $id('gearBlocks').innerHTML=GC.map(c=>{
     const tot=c.items.reduce((a,i)=>a+i.d*i.q*i.p,0);
@@ -880,12 +1235,12 @@ function renderGear(){
     const rows=c.items.map(x=>{
       const sub=x.d*x.q*x.p,nr=x._new?'nr':'';x._new=false;
       if(isAdj) return `<tr class="${nr}"><td colspan="2"><input value="${(x.n||'').replace(/"/g,'&quot;')}" style="width:100%;height:26px;font-size:12px" onchange="chG('${c.cat}',${x.id},'n',this.value)"></td><td></td><td><input type="number" value="${x.q}" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'q',this.value)"></td><td><input type="number" value="${x.p}" step="100" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'p',this.value)"></td><td class="amt">${fm(sub)}</td><td><button class="btn sm del" onclick="delGear('${c.cat}',${x.id})">✕</button></td></tr>`;
-      return `<tr class="${nr}"><td><input value="${(x.n||'').replace(/"/g,'&quot;')}" style="width:100%;height:26px;font-size:12px" onchange="chG('${c.cat}',${x.id},'n',this.value)"></td><td><select style="width:100%;height:26px;font-size:11px" onchange="chG('${c.cat}',${x.id},'s',this.value)">${sOpts(x.s)}</select></td><td><input type="number" value="${x.d}" step="0.5" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'d',this.value)" style="width:100%;height:26px;font-size:12px;text-align:right;${x._manualD?'border-color:#FF9500;background:#FFF8E6;':''}" title="${x._manualD?'手動設定':'自動'}"></td><td><input type="number" value="${x.q}" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'q',this.value)"></td><td><input type="number" value="${x.p}" step="100" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'p',this.value)"></td><td class="amt">${fm(sub)}</td><td><button class="btn sm del" onclick="delGear('${c.cat}',${x.id})">✕</button></td></tr>`;
+      return `<tr class="${nr}"><td><input value="${(x.n||'').replace(/"/g,'&quot;')}" style="width:100%;height:26px;font-size:12px" onchange="chG('${c.cat}',${x.id},'n',this.value)"></td><td><select style="width:100%;height:26px;font-size:11px" onchange="chG('${c.cat}',${x.id},'s',this.value)">${sOpts(x.s)}</select></td><td><input type="text" value="${(x.note||'').replace(/"/g,'&quot;')}" style="width:100%;height:26px;font-size:12px" onchange="chG('${c.cat}',${x.id},'note',this.value)"></td><td><input type="number" value="${x.d}" step="0.5" style="width:100%;height:26px;font-size:12px;text-align:right;${x._manualD?'border-color:#FF9500;background:#FFF8E6;':''}" title="${x._manualD?'手動設定':'自動'}" onchange="chG('${c.cat}',${x.id},'d',this.value)"></td><td><input type="number" value="${x.q}" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'q',this.value)"></td><td><input type="number" value="${x.p}" step="100" style="width:100%;height:26px;font-size:12px;text-align:right" onchange="chG('${c.cat}',${x.id},'p',this.value)"></td><td class="amt">${fm(sub)}</td><td><button class="btn sm del" onclick="delGear('${c.cat}',${x.id})">✕</button></td></tr>`;
     }).join('');
     const addArea=isAdj
       ?`<div class="ar"><div class="fd" style="flex:3"><label>項目</label><input id="gi-${c.cat}" placeholder="" onkeydown="if(event.key==='Enter')addGear('${c.cat}')"><input id="gd-${c.cat}" type="hidden" value="1"><input id="gs-${c.cat}" type="hidden" value="base"></div><div class="fd" style="width:70px"><label>数量</label><input id="gq-${c.cat}" type="number" value="1"></div><div class="fd" style="width:110px"><label>単価（円）</label><input id="gp-${c.cat}" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('${c.cat}')">＋ 追加</button></div>`
       :`<div class="ar"><div class="fd" style="flex:2.5"><label>機材名</label><input id="gi-${c.cat}" placeholder="直接入力も可" onkeydown="if(event.key==='Enter')addGear('${c.cat}')"></div><div class="fd" style="flex:1.8"><label>機材屋</label><select id="gs-${c.cat}" style="height:30px;font-size:11px">${sOpts('base')}</select></div><div class="fd" style="width:55px"><label>日数</label><input id="gd-${c.cat}" type="number" value="1" min="0.5" step="0.5"></div><div class="fd" style="width:55px"><label>数量</label><input id="gq-${c.cat}" type="number" value="1"></div><div class="fd" style="width:90px"><label>単価（円）</label><input id="gp-${c.cat}" type="number" placeholder="0" step="100"></div><button class="btn p" style="margin-top:16px" onclick="addGear('${c.cat}')">＋ 追加</button></div>`;
-    return `<div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">${c.cat}</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">${fm(tot)}</span><button class="btn sm del" onclick="delCat('${c.cat}')">✕</button></div></div><table><colgroup><col style="width:28%"><col style="width:18%"><col style="width:9%"><col style="width:9%"><col style="width:13%"><col style="width:15%"><col style="width:8%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr>'}</tbody></table>${addArea}</div>`;
+    return `<div class="card" style="margin-bottom:8px"><div class="ch"><div class="chl"><span class="clbl">${c.cat}</span></div><div style="display:flex;align-items:center;gap:8px"><span class="ctot">${fm(tot)}</span><button class="btn sm del" onclick="delCat('${c.cat}')">✕</button></div></div><table><colgroup><col style="width:22%"><col style="width:13%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:6%"></colgroup><thead><tr><th>機材名</th><th>機材屋</th><th>備考</th><th>日数</th><th>数量</th><th>単価</th><th style="text-align:right">金額</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" style="text-align:center;color:var(--ht);padding:12px;font-size:12px">← 左から機材を選択 または 直接入力</td></tr>'}</tbody></table>${addArea}</div>`;
   }).join('');
 }
 function renderAll(){renderGear();renderLabor();renderCar();renderOt();refresh();}
@@ -922,6 +1277,7 @@ function refresh(){
     </div>
   `;
   updateEx();
+  renderMiniCal();
 }
 
 /* EXPORT */
@@ -945,7 +1301,7 @@ function updateEx(){
   lines.push('─'.repeat(40));
   const byShop={};GC.forEach(c=>c.items.forEach(i=>{if(!byShop[i.s])byShop[i.s]=[];byShop[i.s].push({cat:c.cat,...i});}));
   let gEx=0;lines.push('\n▼ 機材費（税別）');
-  Object.keys(byShop).forEach(shop=>{let st=0;lines.push('  ['+shop+']');byShop[shop].forEach(i=>{const s=i.d*i.q*i.p;st+=s;gEx+=s;lines.push('    '+i.n+'　'+i.d+'日×'+i.q+' '+fm(i.p)+' = '+fm(s));});lines.push('    小計：'+fm(st));});
+  Object.keys(byShop).forEach(shop=>{let st=0;lines.push('  ['+shop+']');byShop[shop].forEach(i=>{const s=i.d*i.q*i.p;st+=s;gEx+=s;lines.push('    '+i.n+(i.note?'（'+i.note+'）':'')+'　'+i.d+'日×'+i.q+' '+fm(i.p)+' = '+fm(s));});lines.push('    小計：'+fm(st));});
   lines.push('  税別：'+fm(gEx)+'　税込：'+fm(Math.round(gEx*1.1)));
   const lEx=LI.reduce((a,i)=>a+i.d*i.q*i.p,0);
   lines.push('\n▼ 人件費（税別）');LI.forEach(i=>lines.push('  '+i.n+'　'+i.d+'日×'+i.q+' '+fm(i.p)+' = '+fm(i.d*i.q*i.p)+(i.no?'　'+i.no:'')));lines.push('  税別：'+fm(lEx)+'　税込：'+fm(Math.round(lEx*1.1)));
@@ -959,12 +1315,13 @@ function updateEx(){
 function copyEx(){navigator.clipboard.writeText($id('exText').textContent).then(()=>toast('コピーしました！'));}
 
 /* SAVE/LOAD/NEW */
-function getState(){return {proj:$v('hProj'),cm:$v('hCm'),budget:$v('hBudget'),check:$v('hCheck'),checkDate:$v('hCheckDate'),pickup:$v('hPickup'),pickupOt:$v('hPickupOt'),pickupTime:$v('hPickupTime'),moveYn:$v('hMoveYn'),move:$v('hMove'),shootDates:[...shootDates],ret:$v('hReturn'),retOt:$v('hReturnOt'),retTime:$v('hReturnTime'),GC,LI,CI,OI,savedAt:new Date().toLocaleString('ja-JP')};}
+function getState(){return {proj:$v('hProj'),cm:$v('hCm'),budget:$v('hBudget'),check:$v('hCheck'),checkDate:$v('hCheckDate'),pickup:$v('hPickup'),pickupOt:$v('hPickupOt'),pickupTime:$v('hPickupTime'),moveYn:$v('hMoveYn'),move:$v('hMove'),acYn:$v('hACYn'),ac:$v('hAC'),shootDates:[...shootDates],ret:$v('hReturn'),retOt:$v('hReturnOt'),retTime:$v('hReturnTime'),GC,LI,CI,OI,savedAt:new Date().toLocaleString('ja-JP')};}
 function applyState(s){
   $id('hProj').value=s.proj||'';$id('hCm').value=s.cm||'';$id('hBudget').value=s.budget||'';
   $id('hCheck').value=s.check||'0';$id('hCheckDate').value=s.checkDate||'';toggleCheckDate();
   $id('hPickup').value=s.pickup||'';const _pb=$id('puBtn');if(_pb)_pb.textContent=s.pickup||'日付を選択';$id('hPickupOt').value=s.pickupOt||'';$id('hPickupTime').value=s.pickupTime||'';
   $id('hMoveYn').value=s.moveYn||'0';$id('hMove').value=s.move||'';toggleMoveDate();
+  $id('hACYn').value=s.acYn||'0';$id('hAC').value=s.ac||'';toggleACDate();
   shootDates=s.shootDates||[];updateShootBtn();
   $id('hReturn').value=s.ret||'';const _rb=$id('retBtn');if(_rb)_rb.textContent=s.ret||'日付を選択';$id('hReturnOt').value=s.retOt||'';$id('hReturnTime').value=s.retTime||'';
   GC=s.GC||[];LI=s.LI||[];CI=s.CI||[];OI=s.OI||[];
@@ -977,6 +1334,7 @@ function newCase(){
   $id('hCheck').value='0';$id('hCheckDate').value='';toggleCheckDate();
   $id('hPickup').value='';$id('hPickupOt').value='';$id('hPickupTime').value='';
   $id('hMoveYn').value='0';$id('hMove').value='';toggleMoveDate();
+  $id('hACYn').value='0';$id('hAC').value='';toggleACDate();
   shootDates=[];updateShootBtn();
   $id('hReturn').value='';$id('hReturnOt').value='';$id('hReturnTime').value='';
   GC=DEFAULT_CATS.map(c=>({cat:c,items:[]}));LI=[];CI=[];OI=[];
@@ -1023,10 +1381,20 @@ function applyAI(){
   document.addEventListener('mouseup',()=>{if(!dragging)return;dragging=false;handle.classList.remove('dragging');document.body.style.cursor='';document.body.style.userSelect='';});
 })();
 
+// 現在選択中の機材屋
+let currentShop="base";
+
 /* INIT */
 doSearch();
 renderAll();
 refresh();
+renderMiniCal();
+// ミニカレンダーを最初の日付の月に合わせる
+(function(){
+  const allD=[$v('hCheck')==='1'?$v('hCheckDate'):'', $v('hPickup'), $v('hMoveYn')==='1'?$v('hMove'):'', $v('hACYn')==='1'?$v('hAC'):'', ...shootDates, $v('hReturn')].filter(Boolean).sort();
+  if(allD.length>0){const d=new Date(allD[0]);miniCalY=d.getFullYear();miniCalM=d.getMonth();renderMiniCal();}
+})();
 </script>
-</body>
-</html>
+<div id="toast" class="">「shoot-budget.html」をダウンロードしました！</div>
+
+</body></html>
